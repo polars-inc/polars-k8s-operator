@@ -88,6 +88,22 @@ var _ = AfterSuite(func() {
 	}, time.Minute, time.Second).Should(Succeed())
 })
 
+// No manager runs here to remove the finalizer Reconcile adds, so deleted
+// clusters would linger and block their names.
+var _ = AfterEach(func() {
+	clusters := &computev1.PolarsClusterList{}
+	Expect(k8sClient.List(ctx, clusters)).To(Succeed())
+	for i := range clusters.Items {
+		cluster := &clusters.Items[i]
+		if cluster.DeletionTimestamp.IsZero() || len(cluster.Finalizers) == 0 {
+			continue
+		}
+		patch := client.MergeFrom(cluster.DeepCopy())
+		cluster.Finalizers = nil
+		Expect(client.IgnoreNotFound(k8sClient.Patch(ctx, cluster, patch))).To(Succeed())
+	}
+})
+
 // getFirstFoundEnvTestBinaryDir locates the first binary in the specified path.
 // ENVTEST-based tests depend on specific binaries, usually located in paths set by
 // controller-runtime. When running tests directly (e.g., via an IDE) without using
