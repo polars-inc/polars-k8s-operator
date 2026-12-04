@@ -184,6 +184,7 @@ func main() {
 
 	if err := (&controller.PolarsClusterReconciler{
 		Client:            mgr.GetClient(),
+		APIReader:         mgr.GetAPIReader(),
 		Scheme:            mgr.GetScheme(),
 		Recorder:          mgr.GetEventRecorder("polarscluster-controller"),
 		GatewayAPIEnabled: gatewayAPIEnabled,

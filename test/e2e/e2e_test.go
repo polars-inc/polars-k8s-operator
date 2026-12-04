@@ -68,6 +68,12 @@ var _ = Describe("Manager", Ordered, func() {
 		cmd := exec.Command("kubectl", "delete", "pod", "curl-metrics", "-n", namespace)
 		_, _ = utils.Run(cmd)
 
+		// Before the uninstall: without the operator their finalizers, and
+		// so the CRD's deletion, would hang.
+		By("deleting the remaining PolarsClusters")
+		cmd = exec.Command("kubectl", "delete", "polarsclusters", "--all", "--all-namespaces", "--timeout=5m")
+		_, _ = utils.Run(cmd)
+
 		By("uninstalling the Helm chart")
 		cmd = exec.Command("make", "helm-uninstall", "HELM_NAMESPACE="+namespace)
 		_, _ = utils.Run(cmd)
@@ -448,7 +454,7 @@ var _ = Describe("Manager", Ordered, func() {
 			Expect(err).NotTo(HaveOccurred())
 		})
 
-		It("should garbage-collect owned pods (scheduler and worker) when the PolarsCluster is deleted", func() {
+		It("should delete owned pods before the PolarsCluster is gone", func() {
 			const clusterName = "e2e-cluster-gc"
 			schedulerPod := schedulerPodNameForCluster(clusterName)
 
@@ -475,24 +481,19 @@ var _ = Describe("Manager", Ordered, func() {
 				g.Expect(err).NotTo(HaveOccurred())
 			}, 3*time.Minute, time.Second).Should(Succeed())
 
-			By("deleting the PolarsCluster")
-			cmd := exec.Command("kubectl", "delete", "polarscluster", clusterName, "-n", clusterNamespace)
+			By("deleting the PolarsCluster, which waits on its finalizer")
+			cmd := exec.Command("kubectl", "delete", "polarscluster", clusterName, "-n", clusterNamespace, "--timeout=5m")
 			_, err := utils.Run(cmd)
 			Expect(err).NotTo(HaveOccurred())
 
-			By("verifying its owned worker pod is garbage-collected")
-			Eventually(func(g Gomega) {
-				names, err := podNamesForSelector(clusterNamespace, selector)
-				g.Expect(err).NotTo(HaveOccurred())
-				g.Expect(names).To(BeEmpty())
-			}, 3*time.Minute, time.Second).Should(Succeed())
-
-			By("verifying its owned scheduler pod is garbage-collected")
-			Eventually(func(g Gomega) {
-				cmd := exec.Command("kubectl", "get", "pod", schedulerPod, "-n", clusterNamespace)
-				_, err := utils.Run(cmd)
-				g.Expect(err).To(HaveOccurred())
-			}, 3*time.Minute, time.Second).Should(Succeed())
+			By("verifying its pods were gone before the delete returned")
+			names, err := podNamesForSelector(clusterNamespace, selector)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(names).To(BeEmpty())
+			cmd = exec.Command("kubectl", "get", "pod", schedulerPod, "-n", clusterNamespace, "--ignore-not-found", "-o", "name")
+			output, err := utils.Run(cmd)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(output).To(BeEmpty())
 		})
 
 		It("should create and own the scheduler's ServiceAccount, and reuse an existing worker ServiceAccount without owning it", func() {
@@ -719,9 +720,10 @@ var _ = Describe("Manager", Ordered, func() {
 			})
 
 			AfterAll(func() {
-				By("deleting the namespaced-RBAC PolarsCluster")
-				cmd := exec.Command("kubectl", "delete", "polarscluster", namespacedRBACClusterName,
-					"-n", clusterNamespace, "--ignore-not-found")
+				// All of them: no other operator is left to release finalizers.
+				By("deleting the PolarsClusters in the clusters' namespace")
+				cmd := exec.Command("kubectl", "delete", "polarsclusters", "--all",
+					"-n", clusterNamespace, "--timeout=5m")
 				_, _ = utils.Run(cmd)
 
 				By("uninstalling the namespaced release")
@@ -1210,15 +1212,17 @@ func fieldRefValue(fieldPath string) computev1.ValueOrSource {
 }
 
 // busyboxPodTemplate is the stand-in template used for both the scheduler
-// and the worker pool: busybox sleeping forever with an always-succeeding
+// and the worker pool: busybox sleeping until SIGTERM with an always-succeeding
 // exec readiness probe.
 func busyboxPodTemplate(containerName string) corev1.PodTemplateSpec {
 	return corev1.PodTemplateSpec{
 		Spec: corev1.PodSpec{
 			Containers: []corev1.Container{{
-				Name:    containerName,
-				Image:   "busybox:latest",
-				Command: []string{"sleep", "3600"},
+				Name:  containerName,
+				Image: "busybox:latest",
+				// sleep as PID 1 ignores SIGTERM, so every delete would wait
+				// out the grace period.
+				Command: []string{"sh", "-c", "trap 'exit 0' TERM; sleep 3600 & wait"},
 				// Without a probe the operator injects the real TCP/gRPC
 				// readiness probes, which busybox can never pass.
 				ReadinessProbe: &corev1.Probe{

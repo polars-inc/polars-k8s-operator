@@ -48,6 +48,7 @@ const (
 	actionReconcile = "Reconcile"
 	actionCreatePod = "CreatePod"
 	actionDeletePod = "DeletePod"
+	actionAdoptPod  = "AdoptPod"
 
 	// Keep stable: the API server won't remove fields applied under an old name.
 	fieldOwner = client.FieldOwner("polars-operator")
@@ -66,8 +67,10 @@ const (
 // PolarsClusterReconciler reconciles a PolarsCluster object
 type PolarsClusterReconciler struct {
 	client.Client
-	Scheme   *runtime.Scheme
-	Recorder events.EventRecorder
+	// APIReader bypasses the cache. Nil falls back to Client.
+	APIReader client.Reader
+	Scheme    *runtime.Scheme
+	Recorder  events.EventRecorder
 
 	GatewayAPIEnabled bool
 }
@@ -75,7 +78,7 @@ type PolarsClusterReconciler struct {
 // +kubebuilder:rbac:groups=compute.pola.rs,resources=polarsclusters,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=compute.pola.rs,resources=polarsclusters/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=compute.pola.rs,resources=polarsclusters/finalizers,verbs=update
-// +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch;create;delete
+// +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch;create;patch;delete
 // +kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=serviceaccounts,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=gateway.networking.k8s.io,resources=grpcroutes;httproutes,verbs=get;list;watch;create;update;patch;delete
@@ -98,6 +101,15 @@ func (r *PolarsClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 	cluster := &computev1.PolarsCluster{}
 	if err := r.Get(ctx, req.NamespacedName, cluster); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
+	}
+
+	if !cluster.DeletionTimestamp.IsZero() {
+		return r.reconcileDelete(ctx, cluster)
+	}
+	if controllerutil.AddFinalizer(cluster, clusterFinalizer) {
+		if err := r.Update(ctx, cluster); err != nil {
+			return ctrl.Result{}, err
+		}
 	}
 
 	wasReady := meta.IsStatusConditionTrue(cluster.Status.Conditions, conditionReady)
@@ -202,7 +214,7 @@ func (r *PolarsClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 // recordSpecError surfaces a spec-caused error as a False condition of
 // condType (mirrored onto conditionReady when condType differs) plus a
 // Warning Event. It's only requeued when its cause lies outside the spec,
-// where fixing it triggers no reconcile: a conflict is retried every
+// where fixing it triggers no reconcile: a retryable one every
 // retryInterval, and Forbidden (a missing ServiceAccount, a quota) is
 // returned for requeue-with-backoff.
 func (r *PolarsClusterReconciler) recordSpecError(ctx context.Context, cluster *computev1.PolarsCluster, condType string, se *specError) (ctrl.Result, error) {
@@ -228,7 +240,7 @@ func (r *PolarsClusterReconciler) recordSpecError(ctx context.Context, cluster *
 	if err := r.Status().Update(ctx, cluster); err != nil {
 		return ctrl.Result{}, err
 	}
-	if errors.Is(se, errConflict) {
+	if retryable(se) {
 		return ctrl.Result{RequeueAfter: retryInterval}, nil
 	}
 	if apierrors.IsForbidden(se) {
@@ -303,6 +315,21 @@ func (r *PolarsClusterReconciler) reconcileScheduler(ctx context.Context, cluste
 		return computev1.SchedulerStatus{}, "", err
 	}
 
+	// The fixed name can be held by an earlier same-named cluster's pod or
+	// an orphan. An orphan from another spec isn't adopted: adopting it
+	// would delete a scheduler this cluster never started.
+	owner := v1.GetControllerOf(&existing)
+	if owner == nil && existing.DeletionTimestamp.IsZero() && existing.Labels[templateHashLabel] != hash {
+		return computev1.SchedulerStatus{}, "", specErrorf("SchedulerPodConflict", "Pod %s %w: it was created from a different spec; delete it to start a new scheduler", existing.Name, errNotAdoptable)
+	}
+	if mine, err := r.claimPod(ctx, cluster, &existing); err != nil {
+		return computev1.SchedulerStatus{}, "", err
+	} else if !mine && owner != nil {
+		return computev1.SchedulerStatus{}, "", controlledByOther("SchedulerPodConflict", "Pod", existing.Name, owner)
+	} else if !mine {
+		return computev1.SchedulerStatus{}, "", specErrorf("SchedulerPodConflict", "Pod %s %w: it is terminating", existing.Name, errNotAdoptable)
+	}
+
 	if existing.DeletionTimestamp.IsZero() && existing.Labels[templateHashLabel] != hash {
 		if err := r.Delete(ctx, &existing); err != nil && !apierrors.IsNotFound(err) {
 			return computev1.SchedulerStatus{}, "", err
@@ -361,12 +388,18 @@ func (r *PolarsClusterReconciler) reconcileWorkerPool(ctx context.Context, clust
 	}
 
 	var activeManagedPods []corev1.Pod
-	for _, pod := range managedPods.Items {
+	for i := range managedPods.Items {
+		pod := &managedPods.Items[i]
 		if !pod.DeletionTimestamp.IsZero() {
 			continue
 		}
+		if mine, err := r.claimPod(ctx, cluster, pod); err != nil {
+			return computev1.WorkerPoolStatus{}, "", err
+		} else if !mine {
+			continue
+		}
 		if pod.Labels[templateHashLabel] != hash {
-			if err := r.Delete(ctx, &pod); err != nil && !apierrors.IsNotFound(err) {
+			if err := r.Delete(ctx, pod); err != nil && !apierrors.IsNotFound(err) {
 				return computev1.WorkerPoolStatus{}, "", err
 			}
 			r.Recorder.Eventf(cluster, nil, corev1.EventTypeNormal, "WorkerPodRecreating", actionDeletePod, "Deleted worker pod %s for a template change", pod.Name)
@@ -375,10 +408,10 @@ func (r *PolarsClusterReconciler) reconcileWorkerPool(ctx context.Context, clust
 		// Like a ReplicaSet: a stopped pod no longer counts, so it gets
 		// replaced, but it is left for inspection until a template change
 		// or the cluster's deletion removes it.
-		if podIsStopped(&pod) {
+		if podIsStopped(pod) {
 			continue
 		}
-		activeManagedPods = append(activeManagedPods, pod)
+		activeManagedPods = append(activeManagedPods, *pod)
 	}
 
 	var lackingPodCount = int(wp.Replicas) - len(activeManagedPods)
@@ -553,7 +586,7 @@ func (r *PolarsClusterReconciler) applyOwned(ctx context.Context, cluster *compu
 		if err != nil {
 			return err
 		}
-		return specErrorf(reasonPrefix+"Conflict", "%s %s is %w: %s %s", gvk.Kind, obj.GetName(), errConflict, owner.Kind, owner.Name)
+		return controlledByOther(reasonPrefix+"Conflict", gvk.Kind, obj.GetName(), owner)
 	}
 	return classifyAPIError(reasonPrefix+"Rejected", r.Apply(ctx, ac, fieldOwner, client.ForceOwnership))
 }
@@ -596,7 +629,12 @@ func podIsStopped(pod *corev1.Pod) bool {
 	return pod.Status.Phase == corev1.PodFailed || pod.Status.Phase == corev1.PodSucceeded
 }
 
+// podIsReady treats a terminating pod as not Ready, like a ReplicaSet's
+// readyReplicas: the kubelet keeps PodReady true while the pod drains.
 func podIsReady(pod *corev1.Pod) bool {
+	if !pod.DeletionTimestamp.IsZero() {
+		return false
+	}
 	for _, cond := range pod.Status.Conditions {
 		if cond.Type == corev1.PodReady && cond.Status == corev1.ConditionTrue {
 			return true
@@ -609,6 +647,9 @@ func podIsReady(pod *corev1.Pod) bool {
 // stage of pod startup first. The kubelet's PodReady condition comes last
 // because it names the unready containers without saying why.
 func podNotReadyMessage(pod *corev1.Pod) string {
+	if !pod.DeletionTimestamp.IsZero() {
+		return "pod is terminating"
+	}
 	for _, cond := range pod.Status.Conditions {
 		if cond.Type == corev1.PodScheduled && cond.Status == corev1.ConditionFalse {
 			if msg := reasonMessage(cond.Reason, cond.Message); msg != "" {

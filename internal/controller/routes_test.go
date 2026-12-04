@@ -274,7 +274,7 @@ var _ = Describe("PolarsCluster Gateway API routes", func() {
 		Expect(result.RequeueAfter).To(Equal(retryInterval))
 
 		cond := expectRoutesReady(cluster, metav1.ConditionFalse, "RouteConflict")
-		Expect(cond.Message).To(Equal("HTTPRoute routes-conflict-observatory is already controlled by another object: ConfigMap other"))
+		Expect(cond.Message).To(Equal("HTTPRoute routes-conflict-observatory is already controlled by another object: ConfigMap other (uid other-uid)"))
 		Expect(meta.IsStatusConditionFalse(cluster.Status.Conditions, conditionReady)).To(BeTrue())
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: "routes-conflict-scheduler", Namespace: validationNamespace}, &corev1.Pod{})).
 			To(Succeed())
@@ -330,7 +330,7 @@ var _ = Describe("PolarsCluster Gateway API routes", func() {
 		cond := meta.FindStatusCondition(cluster.Status.Conditions, conditionReady)
 		Expect(cond).NotTo(BeNil())
 		Expect(cond.Reason).To(Equal("ServiceConflict"))
-		Expect(cond.Message).To(Equal("Service service-conflict-scheduler-internal is already controlled by another object: ConfigMap other"))
+		Expect(cond.Message).To(Equal("Service service-conflict-scheduler-internal is already controlled by another object: ConfigMap other (uid other-uid)"))
 	})
 
 	It("should reject a route without parentRefs", func() {

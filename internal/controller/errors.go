@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // specError marks an error caused by the cluster's spec (an invalid
@@ -19,7 +20,21 @@ type specError struct {
 func (e *specError) Error() string { return e.err.Error() }
 func (e *specError) Unwrap() error { return e.err }
 
-var errConflict = errors.New("already controlled by another object")
+var (
+	errConflict     = errors.New("already controlled by another object")
+	errNotAdoptable = errors.New("has no controller and can't be adopted")
+)
+
+// The owner's UID tells an earlier cluster of the same name apart.
+func controlledByOther(reason, kind, name string, owner *metav1.OwnerReference) *specError {
+	return specErrorf(reason, "%s %s is %w: %s %s (uid %s)", kind, name, errConflict, owner.Kind, owner.Name, owner.UID)
+}
+
+// retryable errors clear without a spec change or any event that would
+// trigger a reconcile, so they're retried every retryInterval.
+func retryable(err error) bool {
+	return errors.Is(err, errConflict) || errors.Is(err, errNotAdoptable)
+}
 
 // specErrorf builds a spec error raised directly by the operator's own
 // validation (e.g. a podTemplate missing required containers).
