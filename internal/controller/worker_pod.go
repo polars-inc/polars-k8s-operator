@@ -20,10 +20,10 @@ const (
 	workerFlightPortName = "worker-flight"
 )
 
-// BuildWorkerPodTemplate builds a worker pod: computed env/volumes/ports are
-// strategic-merged onto the first container of workerPool.podTemplate. The
-// template is optional when a runtime is configured. Callers set the owner
-// reference before creating.
+// BuildWorkerPodTemplate builds a worker pod: workerPool.podTemplate is
+// strategic-merged onto the computed pod, so whatever it sets overrides the
+// operator's. The template is optional when a runtime is configured. Callers
+// set the owner reference before creating.
 func BuildWorkerPodTemplate(cluster *computev1.PolarsCluster) (corev1.Pod, error) {
 	var base corev1.PodTemplateSpec
 	if cluster.Spec.WorkerPool.PodTemplate != nil {
@@ -41,7 +41,7 @@ func BuildWorkerPodTemplate(cluster *computev1.PolarsCluster) (corev1.Pod, error
 		return corev1.Pod{}, specErrorf("InvalidPodTemplate", "workerPool.podTemplate must include at least one container when no runtime is configured")
 	}
 
-	mergedSpec, err := mergePodSpec(base.Spec, computedWorkerPodSpec(cluster, containerName, baseContainer, !userProbe))
+	mergedSpec, err := mergePodSpec(computedWorkerPodSpec(cluster, containerName, baseContainer, !userProbe), base.Spec)
 	if err != nil {
 		return corev1.Pod{}, specErrorf("InvalidPodTemplate", "workerPool.podTemplate: %w", err)
 	}
