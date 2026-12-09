@@ -19,10 +19,10 @@ const (
 	fieldPathMetadataName = "metadata.name"
 )
 
-// BuildSchedulerPodTemplate builds the scheduler pod: computed env/volumes/
-// ports are strategic-merged onto the first container of
-// scheduler.podTemplate. The template is optional when a runtime is
-// configured. Callers set the owner reference before creating.
+// BuildSchedulerPodTemplate builds the scheduler pod: scheduler.podTemplate
+// is strategic-merged onto the computed pod, so whatever it sets overrides
+// the operator's. The template is optional when a runtime is configured.
+// Callers set the owner reference before creating.
 func BuildSchedulerPodTemplate(cluster *computev1.PolarsCluster) (corev1.Pod, error) {
 	var base corev1.PodTemplateSpec
 	if s := cluster.Spec.Scheduler; s != nil && s.PodTemplate != nil {
@@ -38,7 +38,7 @@ func BuildSchedulerPodTemplate(cluster *computev1.PolarsCluster) (corev1.Pod, er
 		return corev1.Pod{}, specErrorf("InvalidPodTemplate", "scheduler.podTemplate must include at least one container when no runtime is configured")
 	}
 
-	mergedSpec, err := mergePodSpec(base.Spec, computedSchedulerPodSpec(cluster, containerName, !userProbe))
+	mergedSpec, err := mergePodSpec(computedSchedulerPodSpec(cluster, containerName, !userProbe), base.Spec)
 	if err != nil {
 		return corev1.Pod{}, specErrorf("InvalidPodTemplate", "scheduler.podTemplate: %w", err)
 	}
