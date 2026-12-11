@@ -8,6 +8,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 )
@@ -81,6 +82,9 @@ func (r *PolarsClusterReconciler) reconcileServiceAccount(ctx context.Context, c
 	sa := &corev1.ServiceAccount{
 		ObjectMeta: v1.ObjectMeta{Name: name, Namespace: cluster.Namespace, Labels: standardLabels(cluster, component)},
 	}
+	if err := r.Get(ctx, client.ObjectKeyFromObject(sa), &corev1.ServiceAccount{}); !apierrors.IsNotFound(err) {
+		return err
+	}
 	if err := ctrl.SetControllerReference(cluster, sa, r.Scheme); err != nil {
 		return err
 	}
@@ -94,10 +98,16 @@ func (r *PolarsClusterReconciler) reconcileServiceAccount(ctx context.Context, c
 // pool's ServiceAccounts exist when the cluster spec requests the operator
 // create them.
 func (r *PolarsClusterReconciler) reconcilePolarsClusterServiceAccounts(ctx context.Context, cluster *computev1.PolarsCluster) error {
-	if err := r.reconcileServiceAccount(ctx, cluster, componentScheduler, schedulerServiceAccount(cluster), schedulerServiceAccountSpec(cluster)); err != nil {
+	schedulerSpec := schedulerServiceAccountSpec(cluster)
+	schedulerName := schedulerServiceAccount(cluster)
+	if err := r.reconcileServiceAccount(ctx, cluster, componentScheduler, schedulerName, schedulerSpec); err != nil {
 		return err
 	}
 
 	workerSpec := workerServiceAccountSpec(cluster)
-	return r.reconcileServiceAccount(ctx, cluster, componentWorker, resolveServiceAccountName(workerSpec, workerServiceAccountName(cluster)), workerSpec)
+	workerName := resolveServiceAccountName(workerSpec, workerServiceAccountName(cluster))
+	if workerName == schedulerName && schedulerSpec != nil && schedulerSpec.Create {
+		return nil
+	}
+	return r.reconcileServiceAccount(ctx, cluster, componentWorker, workerName, workerSpec)
 }
