@@ -150,7 +150,7 @@ func (r *PolarsClusterReconciler) reconcileRoutes(ctx context.Context, cluster *
 				return routesStatus{}, err
 			}
 			status.notReady(se.reason, se.Error())
-			status.retry = status.retry || errors.Is(se, errConflict) || apierrors.IsForbidden(se)
+			status.retry = status.retry || retryable(se) || apierrors.IsForbidden(se)
 			continue
 		}
 		if !routeAccepted(target) {
