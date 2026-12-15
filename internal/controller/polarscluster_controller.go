@@ -30,6 +30,7 @@ import (
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	"github.com/polars-inc/polars-k8s-operator/internal/telemetry"
 )
 
 const (
@@ -698,5 +699,5 @@ func (r *PolarsClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 	return builder.
 		Named("polarscluster").
-		Complete(r)
+		Complete(telemetry.TraceReconciler("PolarsCluster", r))
 }

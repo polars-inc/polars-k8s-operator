@@ -73,13 +73,13 @@ jobs:
         if: ${{ inputs.dry-run != true }}
         env:
           VERSION: ${{ needs.version.outputs.version }}
-        run: make docker-buildx IMG="polarscloud/polars-k8s-operator:$VERSION"
+        run: make docker-buildx IMG="polarscloud/polars-k8s-operator:$VERSION" VERSION="$VERSION"
 
       - name: Build image (dry run, no push)
         if: ${{ inputs.dry-run == true }}
         env:
           VERSION: ${{ needs.version.outputs.version }}
-        run: make docker-build IMG="polarscloud/polars-k8s-operator:$VERSION"
+        run: make docker-build IMG="polarscloud/polars-k8s-operator:$VERSION" VERSION="$VERSION"
 
   manifests:
     permissions:

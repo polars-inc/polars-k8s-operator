@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"flag"
+	"fmt"
 	"os"
+	"time"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
@@ -23,6 +26,7 @@ import (
 
 	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 	"github.com/polars-inc/polars-k8s-operator/internal/controller"
+	"github.com/polars-inc/polars-k8s-operator/internal/telemetry"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -66,13 +70,25 @@ func main() {
 	flag.StringVar(&metricsCertKey, "metrics-cert-key", "tls.key", "The name of the metrics server key file.")
 	flag.BoolVar(&enableHTTP2, "enable-http2", false,
 		"If set, HTTP/2 will be enabled for the metrics and webhook servers")
-	opts := zap.Options{
-		Development: true,
-	}
+	opts := zap.Options{}
 	opts.BindFlags(flag.CommandLine)
 	flag.Parse()
 
+	zapOptions, shutdownTelemetry, err := telemetry.Setup(context.Background())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Failed to set up telemetry:", err)
+		os.Exit(1)
+	}
+	opts.ZapOpts = append(opts.ZapOpts, zapOptions...)
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
+	exit := func(code int) {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := shutdownTelemetry(ctx); err != nil {
+			fmt.Fprintln(os.Stderr, "Failed to shut down telemetry:", err)
+		}
+		os.Exit(code)
+	}
 
 	// if the enable-http2 flag is false (the default), http/2 should be disabled
 	// due to its vulnerabilities. More specifically, disabling http/2 will
@@ -148,7 +164,10 @@ func main() {
 		cacheOptions.DefaultNamespaces = map[string]cache.Config{watchNamespace: {}}
 	}
 
-	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
+	restConfig := ctrl.GetConfigOrDie()
+	restConfig.Wrap(telemetry.TraceKubernetesRequests)
+
+	mgr, err := ctrl.NewManager(restConfig, ctrl.Options{
 		Scheme:                 scheme,
 		Cache:                  cacheOptions,
 		Metrics:                metricsServerOptions,
@@ -170,13 +189,13 @@ func main() {
 	})
 	if err != nil {
 		setupLog.Error(err, "Failed to start manager")
-		os.Exit(1)
+		exit(1)
 	}
 
 	gatewayAPIEnabled, err := controller.GatewayAPIInstalled(mgr.GetRESTMapper())
 	if err != nil {
 		setupLog.Error(err, "Failed to discover the Gateway API")
-		os.Exit(1)
+		exit(1)
 	}
 	if !gatewayAPIEnabled {
 		setupLog.Info("Gateway API route CRDs are not installed; restart the operator after installing them to manage routes")
@@ -189,22 +208,23 @@ func main() {
 		GatewayAPIEnabled: gatewayAPIEnabled,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "polarscluster")
-		os.Exit(1)
+		exit(1)
 	}
 	// +kubebuilder:scaffold:builder
 
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
 		setupLog.Error(err, "Failed to set up health check")
-		os.Exit(1)
+		exit(1)
 	}
 	if err := mgr.AddReadyzCheck("readyz", healthz.Ping); err != nil {
 		setupLog.Error(err, "Failed to set up ready check")
-		os.Exit(1)
+		exit(1)
 	}
 
 	setupLog.Info("Starting manager")
 	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
 		setupLog.Error(err, "Failed to run manager")
-		os.Exit(1)
+		exit(1)
 	}
+	exit(0)
 }
