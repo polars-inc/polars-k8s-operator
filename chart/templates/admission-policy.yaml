@@ -1,0 +1,58 @@
+{{- if .Values.admissionPolicy.enabled }}
+{{- $name := include "polars-k8s-operator.clusterResourceName" (dict "suffix" "scale-only" "context" $) }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "polars-k8s-operator.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+    - apiGroups: [compute.pola.rs]
+      apiVersions: ["*"]
+      operations: [UPDATE]
+      resources: [polarsclusters]
+  matchConditions:
+  # The operator gives an autoscaling scheduler's ServiceAccount this verb.
+  - name: scale-only
+    expression: >-
+      authorizer.group('compute.pola.rs').resource('polarsclusters').namespace(request.namespace)
+      .name(request.name).check('scale-only').allowed()
+  # Admins with every verb have the one above too.
+  - name: may-not-update
+    expression: >-
+      !authorizer.group('compute.pola.rs').resource('polarsclusters').namespace(request.namespace)
+      .name(request.name).check('update').allowed()
+  validations:
+  - message: an autoscaling scheduler can only change workerPool.replicas and workersToKeep
+    expression: >-
+      object.spec.all(k, k == 'workerPool' || (k in oldObject.spec && object.spec[k] == oldObject.spec[k])) &&
+      oldObject.spec.all(k, k in object.spec) &&
+      object.spec.workerPool.all(k, k in ['replicas', 'workersToKeep'] ||
+      (k in oldObject.spec.workerPool && object.spec.workerPool[k] == oldObject.spec.workerPool[k])) &&
+      oldObject.spec.workerPool.all(k, k in ['replicas', 'workersToKeep'] || k in object.spec.workerPool)
+  - message: an autoscaling scheduler can't change the metadata of its PolarsCluster
+    expression: >-
+      object.metadata.?labels == oldObject.metadata.?labels &&
+      object.metadata.?annotations == oldObject.metadata.?annotations &&
+      object.metadata.?ownerReferences == oldObject.metadata.?ownerReferences &&
+      object.metadata.?finalizers == oldObject.metadata.?finalizers
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "polars-k8s-operator.labels" . | nindent 4 }}
+spec:
+  policyName: {{ $name }}
+  validationActions: [Deny]
+  {{- if .Values.rbac.namespaced }}
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ .Release.Namespace }}
+  {{- end }}
+{{- end }}

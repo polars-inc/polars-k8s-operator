@@ -72,7 +72,7 @@ var _ = Describe("PolarsCluster autoscaling", func() {
 			APIGroups:     []string{"compute.pola.rs"},
 			Resources:     []string{"polarsclusters"},
 			ResourceNames: []string{name.Name},
-			Verbs:         []string{"get", "list", "watch", "patch"},
+			Verbs:         []string{"get", "list", "watch", "patch", scaleOnlyVerb},
 		}))
 		var binding rbacv1.RoleBinding
 		Expect(k8sClient.Get(ctx, rbacName, &binding)).To(Succeed())

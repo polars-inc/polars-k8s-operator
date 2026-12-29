@@ -39,12 +39,19 @@ rbac:
   # -- false: ClusterRole/ClusterRoleBinding, and the operator reconciles
   # PolarsClusters in every namespace.
   # true: Role/RoleBinding in the release namespace, and the operator only
-  # reconciles PolarsClusters there. The CRD and the ClusterRoles below still
-  # need cluster-scoped install rights, and their names get the release
-  # namespace appended so releases in different namespaces don't collide.
+  # reconciles PolarsClusters there. The CRD, the ClusterRoles below and the
+  # admission policy, if enabled, still need cluster-scoped install rights, and
+  # the names of the last two get the release namespace appended so releases
+  # in different namespaces don't collide.
   namespaced: false
   # -- Aggregate PolarsCluster permissions into the default view, edit and admin ClusterRoles.
   aggregateClusterRoles: true
+
+admissionPolicy:
+  # -- Install a ValidatingAdmissionPolicy that only lets an autoscaling
+  # scheduler scale its PolarsCluster. Without it, code running in the scheduler
+  # can change the pods the operator creates. Requires Kubernetes 1.30 or later.
+  enabled: false
 
 crds:
   # -- Install the PolarsCluster CRD with the chart.

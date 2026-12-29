@@ -190,7 +190,7 @@ helm-lint: chart install-helm ## Lint the Helm chart with each optional feature 
 	$(HELM) lint --strict $(CHART_BUILD_DIR)
 	$(HELM) lint --strict $(CHART_BUILD_DIR) --set rbac.namespaced=true
 	$(HELM) lint --strict $(CHART_BUILD_DIR) --set metrics.secure=true --set rbac.aggregateClusterRoles=false
-	$(HELM) lint --strict $(CHART_BUILD_DIR) --set serviceMonitor.enabled=true --set podDisruptionBudget.enabled=true
+	$(HELM) lint --strict $(CHART_BUILD_DIR) --set serviceMonitor.enabled=true --set podDisruptionBudget.enabled=true --set admissionPolicy.enabled=true
 	$(HELM) lint --strict $(CHART_BUILD_DIR) --set rbac.create=false --set serviceAccount.create=false --set crds.enabled=false
 
 .PHONY: chart-package
