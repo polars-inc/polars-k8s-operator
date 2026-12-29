@@ -15,7 +15,7 @@ See `config/samples/` for runnable examples, and [docs/api.md](docs/api.md) for 
 ## Installation
 
 Both methods below use the prebuilt image at
-[`polarscloud/polars-k8s-operator`](https://hub.docker.com/r/polarscloud/polars-k8s-operator)
+[`polarsinc/polars-nanook-k8s-operator`](https://hub.docker.com/r/polarsinc/polars-nanook-k8s-operator)
 on Docker Hub. No build required.
 
 ### Using the Helm chart (recommended)
@@ -124,7 +124,7 @@ make undeploy
 Releases are cut by pushing a semver tag (`vX.Y.Z`), which triggers the `release`
 workflow:
 
-- `docker` pushes the multi-arch image to [`polarscloud/polars-k8s-operator`](https://hub.docker.com/r/polarscloud/polars-k8s-operator) on Docker Hub.
+- `docker` pushes the multi-arch image to [`polarsinc/polars-nanook-k8s-operator`](https://hub.docker.com/r/polarsinc/polars-nanook-k8s-operator) on Docker Hub.
 - `manifests` (after `docker`) creates a GitHub release with generated notes and the installer bundle attached (used by the YAML bundle install above).
 - `chart` (after `docker`) packages the chart from `chart/` and publishes it to the [polars-inc/helm-charts](https://github.com/polars-inc/helm-charts) Helm repository used by the Helm install above, with chart-releaser: the package becomes a GitHub release there and its `gh-pages` index gets an entry. The chart's source lives only in this repo.
 
