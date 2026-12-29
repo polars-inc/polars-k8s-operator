@@ -289,9 +289,9 @@ var _ = Describe("PolarsCluster validation", func() {
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), stored)).To(Succeed())
 			after, err := BuildWorkerPodTemplate(stored)
 			Expect(err).NotTo(HaveOccurred())
-			beforeHash, err := podTemplateHash(&before.Spec)
+			beforeHash, err := podTemplateHash(&before)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(podTemplateHash(&after.Spec)).To(Equal(beforeHash),
+			Expect(podTemplateHash(&after)).To(Equal(beforeHash),
 				"a read-modify-write must not change the worker template")
 		}
 	})

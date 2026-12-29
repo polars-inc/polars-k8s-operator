@@ -900,6 +900,12 @@ type PolarsClusterStatus struct {
 	// +optional
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
 
+	// OperatorVersion is the version of the operator that created this
+	// cluster. Other versions leave the cluster as it is and report
+	// OperatorVersionMismatch: it keeps running, but isn't scaled or repaired.
+	// +optional
+	OperatorVersion string `json:"operatorVersion,omitempty"`
+
 	// ObservedGeneration is the most recent spec generation reflected by
 	// this status. Clients should treat the status as stale while it trails
 	// metadata.generation.

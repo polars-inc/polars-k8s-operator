@@ -20559,6 +20559,12 @@ spec:
                   metadata.generation.
                 format: int64
                 type: integer
+              operatorVersion:
+                description: |-
+                  OperatorVersion is the version of the operator that created this
+                  cluster. Other versions leave the cluster as it is and report
+                  OperatorVersionMismatch: it keeps running, but isn't scaled or repaired.
+                type: string
               scheduler:
                 description: Scheduler is the observed state of the scheduler.
                 properties:

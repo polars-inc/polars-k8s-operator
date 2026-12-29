@@ -604,6 +604,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/#condition-v1-meta) array_ | conditions represent the current state of the PolarsCluster resource.<br />Each condition has a unique type and reflects the status of a specific aspect of the resource.<br />Standard condition types include:<br />- "Available": the resource is fully functional<br />- "Progressing": the resource is being created or updated<br />- "Degraded": the resource failed to reach or maintain its desired state<br />The status of each condition is one of True, False, or Unknown. |  | Optional: \{\} <br /> |
+| `operatorVersion` _string_ | OperatorVersion is the version of the operator that created this<br />cluster. Other versions leave the cluster as it is and report<br />OperatorVersionMismatch: it keeps running, but isn't scaled or repaired. |  | Optional: \{\} <br /> |
 | `observedGeneration` _integer_ | ObservedGeneration is the most recent spec generation reflected by<br />this status. Clients should treat the status as stale while it trails<br />metadata.generation. |  | Optional: \{\} <br /> |
 | `scheduler` _[SchedulerStatus](#schedulerstatus)_ | Scheduler is the observed state of the scheduler. |  | Optional: \{\} <br /> |
 | `workerPool` _[WorkerPoolStatus](#workerpoolstatus)_ | WorkerPool is the observed state of the worker pool. |  | Optional: \{\} <br /> |

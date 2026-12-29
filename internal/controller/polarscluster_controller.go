@@ -122,6 +122,16 @@ func (r *PolarsClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 
 	wasReady := meta.IsStatusConditionTrue(cluster.Status.Conditions, conditionReady)
 
+	// Clusters of another operator version keep running, but aren't managed.
+	if cluster.Status.ObservedGeneration == 0 {
+		cluster.Status.OperatorVersion = telemetry.Version()
+	}
+	if cluster.Status.OperatorVersion != telemetry.Version() {
+		return r.recordSpecError(ctx, cluster, conditionReady, specErrorf("OperatorVersionMismatch",
+			"created by operator version %q, but this is %q; delete the PolarsCluster and create it again",
+			cluster.Status.OperatorVersion, telemetry.Version()))
+	}
+
 	// Fail fast on an uninterpretable version before composing any pod spec
 	// from it. No requeue: only a spec change can fix it.
 	if _, err := clusterVersion(cluster); err != nil {
@@ -279,10 +289,10 @@ func setReadyCondition(cluster *computev1.PolarsCluster, condType string, ready 
 	})
 }
 
-// podTemplateHash returns a stable hash of the pod spec, used to detect when
-// pods must be recreated.
-func podTemplateHash(spec *corev1.PodSpec) (string, error) {
-	data, err := json.Marshal(spec)
+// podTemplateHash returns a stable hash of the pod's labels, annotations and
+// spec, used to detect when pods must be recreated.
+func podTemplateHash(pod *corev1.Pod) (string, error) {
+	data, err := json.Marshal([]any{pod.Labels, pod.Annotations, pod.Spec})
 	if err != nil {
 		return "", err
 	}
@@ -301,7 +311,7 @@ func (r *PolarsClusterReconciler) reconcileScheduler(ctx context.Context, cluste
 	if err != nil {
 		return computev1.SchedulerStatus{}, "", false, err
 	}
-	hash, err := podTemplateHash(&pod.Spec)
+	hash, err := podTemplateHash(&pod)
 	if err != nil {
 		return computev1.SchedulerStatus{}, "", false, err
 	}
@@ -407,7 +417,7 @@ func (r *PolarsClusterReconciler) reconcileWorkerPool(ctx context.Context, clust
 	if err != nil {
 		return computev1.WorkerPoolStatus{}, "", err
 	}
-	hash, err := podTemplateHash(&podTemplate.Spec)
+	hash, err := podTemplateHash(&podTemplate)
 	if err != nil {
 		return computev1.WorkerPoolStatus{}, "", err
 	}

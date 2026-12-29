@@ -688,6 +688,80 @@ var _ = Describe("Manager", Ordered, func() {
 			itAutoscalesForQueries(realImageSpecConfig)
 		})
 
+		// After the specs above, as it replaces the release they run against.
+		Context("Upgrade from the last release", func() {
+			clusters := []string{e2eUpgradeClusterName, e2eUpgradeComposedClusterName}
+			podUIDs := func(g Gomega) []string {
+				cmd := exec.Command("kubectl", "get", "pods", "-n", clusterNamespace,
+					"-l", fmt.Sprintf("compute.pola.rs/cluster in (%s)", strings.Join(clusters, ",")),
+					"--sort-by=.metadata.name", "-o", "jsonpath={range .items[*]}{.metadata.name} {.metadata.uid} {.metadata.deletionTimestamp}{\"\\n\"}{end}")
+				output, err := utils.Run(cmd)
+				g.Expect(err).NotTo(HaveOccurred())
+				return utils.GetNonEmptyLines(output)
+			}
+
+			AfterAll(func() {
+				cmd := exec.Command("kubectl", append([]string{"delete", "polarscluster", "-n", clusterNamespace,
+					"--ignore-not-found"}, clusters...)...)
+				_, _ = utils.Run(cmd)
+			})
+
+			It("should keep the pods of its clusters running without managing them", func() {
+				By("replacing the operator with the last release")
+				cmd := exec.Command("make", "helm-uninstall", "HELM_NAMESPACE="+namespace)
+				_, err := utils.Run(cmd)
+				Expect(err).NotTo(HaveOccurred())
+				cmd = exec.Command("helm", "install", "polars-k8s-operator", "polars-k8s-operator", "--devel",
+					"--repo", "https://polars-inc.github.io/helm-charts", "--namespace", namespace,
+					"--wait", "--timeout", "5m")
+				_, err = utils.Run(cmd)
+				Expect(err).NotTo(HaveOccurred())
+
+				By("creating PolarsClusters with it")
+				Expect(kubectlApply(polarsClusterManifest(clusterNamespace, e2eUpgradeClusterName, 2))).To(Succeed())
+				Expect(kubectlApply(mustMarshalManifest(
+					composedPolarsCluster(clusterNamespace, e2eUpgradeComposedClusterName, false)))).To(Succeed())
+				var before []string
+				Eventually(func(g Gomega) {
+					before = podUIDs(g)
+					g.Expect(before).To(HaveLen(5))
+				}).Should(Succeed())
+
+				By("upgrading the operator")
+				cmd = exec.Command("make", "helm-deploy", fmt.Sprintf("IMG=%s", managerImage), "HELM_NAMESPACE="+namespace)
+				_, err = utils.Run(cmd)
+				Expect(err).NotTo(HaveOccurred())
+				Eventually(func(g Gomega) { controllerPodName = runningControllerPod(g) }).Should(Succeed())
+
+				By("waiting for it to report that it doesn't manage the clusters")
+				Eventually(func(g Gomega) {
+					for _, name := range clusters {
+						cmd := exec.Command("kubectl", "get", "polarscluster", name, "-n", clusterNamespace,
+							"-o", "jsonpath={.status.conditions[?(@.type=='Ready')].reason}")
+						reason, err := utils.Run(cmd)
+						g.Expect(err).NotTo(HaveOccurred())
+						g.Expect(reason).To(Equal("OperatorVersionMismatch"))
+					}
+				}).Should(Succeed())
+
+				Consistently(podUIDs, 10*time.Second, time.Second).Should(Equal(before))
+			})
+
+			It("should leave nothing behind when they are deleted", func() {
+				cmd := exec.Command("kubectl", append([]string{"delete", "polarscluster", "-n", clusterNamespace}, clusters...)...)
+				_, err := utils.Run(cmd)
+				Expect(err).NotTo(HaveOccurred())
+
+				Eventually(func(g Gomega) {
+					cmd := exec.Command("kubectl", "get", "-n", clusterNamespace, "-o", "name",
+						"pods,services,serviceaccounts,roles,rolebindings,persistentvolumeclaims")
+					output, err := utils.Run(cmd)
+					g.Expect(err).NotTo(HaveOccurred())
+					g.Expect(output).NotTo(ContainSubstring(e2eUpgradeClusterName))
+				}).Should(Succeed())
+			})
+		})
+
 		// Last: it replaces the cluster-scoped release that every spec above runs against.
 		Context("Namespaced RBAC", func() {
 			BeforeAll(func() {
@@ -1107,6 +1181,9 @@ func itAutoscalesForQueries(cfg sharedSpecConfig) {
 }
 
 const e2ePolarsClusterName = "e2e-cluster"
+
+const e2eUpgradeClusterName = "e2e-cluster-upgrade"
+const e2eUpgradeComposedClusterName = "e2e-cluster-upgrade-composed"
 
 const realImageClusterName = "e2e-real-image-cluster"
 const realImageAutoscalingClusterName = "e2e-real-image-autoscaling"
