@@ -192,20 +192,10 @@ func main() {
 		exit(1)
 	}
 
-	gatewayAPIEnabled, err := controller.GatewayAPIInstalled(mgr.GetRESTMapper())
-	if err != nil {
-		setupLog.Error(err, "Failed to discover the Gateway API")
-		exit(1)
-	}
-	if !gatewayAPIEnabled {
-		setupLog.Info("Gateway API route CRDs are not installed; restart the operator after installing them to manage routes")
-	}
-
 	if err := (&controller.PolarsClusterReconciler{
-		Client:            mgr.GetClient(),
-		Scheme:            mgr.GetScheme(),
-		Recorder:          mgr.GetEventRecorder("polarscluster-controller"),
-		GatewayAPIEnabled: gatewayAPIEnabled,
+		Client:   mgr.GetClient(),
+		Scheme:   mgr.GetScheme(),
+		Recorder: mgr.GetEventRecorder("polarscluster-controller"),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "polarscluster")
 		exit(1)

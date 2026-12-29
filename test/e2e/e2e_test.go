@@ -580,22 +580,11 @@ var _ = Describe("Manager", Ordered, func() {
 				}).Should(Succeed())
 			})
 
-			It("should create and own the routes once the Gateway API CRDs are installed and the operator restarts", func() {
+			It("should create and own the routes once the Gateway API CRDs are installed", func() {
 				By("installing the standard-channel Gateway API CRDs")
 				cmd := exec.Command("kubectl", "apply", "--server-side", "-f", gatewayAPICRDDir())
 				_, err := utils.Run(cmd)
 				Expect(err).NotTo(HaveOccurred())
-
-				By("restarting the controller-manager")
-				cmd = exec.Command("kubectl", "rollout", "restart",
-					"deployment/polars-k8s-operator-controller-manager", "-n", namespace)
-				_, err = utils.Run(cmd)
-				Expect(err).NotTo(HaveOccurred())
-				cmd = exec.Command("kubectl", "rollout", "status",
-					"deployment/polars-k8s-operator-controller-manager", "-n", namespace, "--timeout=2m")
-				_, err = utils.Run(cmd)
-				Expect(err).NotTo(HaveOccurred())
-				Eventually(func(g Gomega) { controllerPodName = runningControllerPod(g) }).Should(Succeed())
 
 				for kind, route := range routes {
 					By(fmt.Sprintf("verifying the %s %s is owned and backed by its Service", kind, route))

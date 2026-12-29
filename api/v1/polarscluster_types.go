@@ -501,8 +501,7 @@ type ExposedServiceConfig struct {
 
 	// Route attaches the Service to Gateway API Gateways. The operator owns
 	// the route, names it after the Service, and makes the Service its only
-	// backend. Requires the Gateway API v1.1+ CRDs to be installed before
-	// the operator starts.
+	// backend. Requires the Gateway API v1.1+ CRDs.
 	// +optional
 	Route *RouteSpec `json:"route,omitempty"`
 }

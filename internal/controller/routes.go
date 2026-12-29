@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -12,7 +13,12 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	metav1ac "k8s.io/client-go/applyconfigurations/meta/v1"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
+	"sigs.k8s.io/controller-runtime/pkg/source"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 	gwac "sigs.k8s.io/gateway-api/applyconfiguration/apis/v1"
 
@@ -35,6 +41,55 @@ func GatewayAPIInstalled(mapper meta.RESTMapper) (bool, error) {
 		}
 	}
 	return true, nil
+}
+
+// gatewayAPIAvailable reports whether routes can be managed, and when to check
+// again if not. The CRDs can be installed while the operator runs, so it checks
+// for them until they're there and then starts watching routes.
+func (r *PolarsClusterReconciler) gatewayAPIAvailable() (bool, time.Duration, error) {
+	r.routesMu.Lock()
+	defer r.routesMu.Unlock()
+	if r.routesSynced == nil {
+		installed, err := GatewayAPIInstalled(r.RESTMapper())
+		if err != nil || !installed {
+			return false, retryInterval, err
+		}
+		synced, err := r.watchRoutes()
+		if err != nil {
+			return false, retryInterval, err
+		}
+		r.routesSynced = synced
+	}
+	return r.routesSynced(), routesSyncInterval, nil
+}
+
+func (r *PolarsClusterReconciler) routesReadable() bool {
+	r.routesMu.Lock()
+	defer r.routesMu.Unlock()
+	return r.routesSynced != nil && r.routesSynced()
+}
+
+func watchRoutes(mgr ctrl.Manager, c controller.Controller) (func() bool, error) {
+	routes := []client.Object{&gatewayv1.GRPCRoute{}, &gatewayv1.HTTPRoute{}}
+	for _, route := range routes {
+		owner := handler.EnqueueRequestForOwner(mgr.GetScheme(), mgr.GetRESTMapper(), &computev1.PolarsCluster{}, handler.OnlyControllerOwner())
+		if err := c.Watch(source.Kind(mgr.GetCache(), route, owner)); err != nil {
+			return nil, err
+		}
+	}
+	// Kept, because with WATCH_NAMESPACE every GetInformer call starts a
+	// goroutine that lives until the routes are synced.
+	var informers []cache.Informer
+	return func() bool {
+		for _, route := range routes[len(informers):] {
+			informer, err := mgr.GetCache().GetInformer(context.Background(), route, cache.BlockUntilSynced(false))
+			if err != nil {
+				return false
+			}
+			informers = append(informers, informer)
+		}
+		return !slices.ContainsFunc(informers, func(informer cache.Informer) bool { return !informer.HasSynced() })
+	}, nil
 }
 
 type routeTarget struct {
@@ -111,8 +166,9 @@ type routesStatus struct {
 	ready     bool
 	reason    string
 	message   string
-	// Tracked apart from reason, which keeps only the first failure.
-	retry bool
+	// Tracked apart from reason, which keeps only the first failure. Zero
+	// means there's nothing to retry.
+	retryAfter time.Duration
 }
 
 func (s *routesStatus) notReady(reason, message string) {
@@ -124,10 +180,17 @@ func (s *routesStatus) notReady(reason, message string) {
 }
 
 func (r *PolarsClusterReconciler) reconcileRoutes(ctx context.Context, cluster *computev1.PolarsCluster) (routesStatus, error) {
+	unavailable := routesStatus{
+		requested:  true,
+		reason:     "GatewayAPIUnavailable",
+		message:    "the Gateway API v1 GRPCRoute and HTTPRoute CRDs are not installed, or the operator hasn't been able to list the routes yet",
+		retryAfter: retryInterval,
+	}
+
 	status := routesStatus{ready: true}
 	for _, target := range routeTargets(cluster) {
 		if target.spec == nil {
-			if r.GatewayAPIEnabled {
+			if r.routesReadable() {
 				if err := r.deleteOwned(ctx, cluster, target.route); err != nil {
 					return routesStatus{}, err
 				}
@@ -135,22 +198,29 @@ func (r *PolarsClusterReconciler) reconcileRoutes(ctx context.Context, cluster *
 			continue
 		}
 
-		if !r.GatewayAPIEnabled {
-			return routesStatus{
-				requested: true,
-				reason:    "GatewayAPIUnavailable",
-				message:   "the Gateway API v1 GRPCRoute and HTTPRoute CRDs were not installed when the operator started",
-			}, nil
+		available, retryAfter, err := r.gatewayAPIAvailable()
+		if err != nil {
+			return routesStatus{}, err
+		}
+		if !available {
+			unavailable.retryAfter = retryAfter
+			return unavailable, nil
 		}
 		status.requested = true
 
 		if err := r.applyRoute(ctx, cluster, target); err != nil {
+			// The CRDs were removed after the watch started.
+			if apierrors.IsNotFound(err) || meta.IsNoMatchError(err) {
+				return unavailable, nil
+			}
 			var se *specError
 			if !errors.As(err, &se) {
 				return routesStatus{}, err
 			}
 			status.notReady(se.reason, se.Error())
-			status.retry = status.retry || errors.Is(se, errConflict) || apierrors.IsForbidden(se)
+			if errors.Is(se, errConflict) || apierrors.IsForbidden(se) {
+				status.retryAfter = retryInterval
+			}
 			continue
 		}
 		if !routeAccepted(target) {
