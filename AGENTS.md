@@ -254,7 +254,7 @@ Releases are tag-driven. Pushing a semver tag (`vX.Y.Z`, pre-releases like
 `vX.Y.Z-rc.1` allowed) triggers `.github/workflows/release.yml`:
 
 1. `version` — resolves and validates the version from the tag (or `workflow_dispatch` input).
-2. `docker` — multi-arch image (amd64/arm64) pushed to Docker Hub `polarscloud/polars-k8s-operator`.
+2. `docker` — multi-arch image (amd64/arm64) pushed to Docker Hub `polarsinc/polars-nanook-k8s-operator`.
 3. `manifests` (after `docker`) — GitHub release with auto-generated notes (categorized via `.github/release.yml`) and `dist/install.yaml` plus `dist/crds.yaml` attached; pre-release versions get `--prerelease`.
 4. `chart` (after `docker`) — `make chart-package VERSION=<tag>`, then chart-releaser (`cr upload` + `cr index --push`, as the org GitHub App) publishes the package to the `polars-inc/helm-charts` Helm repository. The chart source is not copied into helm-charts.
 

@@ -6,7 +6,7 @@ fullnameOverride: ""
 replicaCount: 1
 
 image:
-  repository: polarscloud/polars-k8s-operator
+  repository: polarsinc/polars-nanook-k8s-operator
   # -- Defaults to the chart's appVersion.
   tag: ""
   pullPolicy: IfNotPresent
