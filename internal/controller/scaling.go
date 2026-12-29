@@ -7,7 +7,6 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	rbacv1ac "k8s.io/client-go/applyconfigurations/rbac/v1"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 )
@@ -29,23 +28,17 @@ func scalingRBACName(cluster *computev1.PolarsCluster) string {
 }
 
 // reconcileScalingRBAC lets the scheduler's ServiceAccount get, list, watch
-// and patch this PolarsCluster, as its autoscaler does, and removes that
-// access once autoscaling is off. Every verb is limited to the cluster's
-// name, which works for list and watch because the autoscaler watches with a
-// metadata.name field selector.
+// and patch this PolarsCluster, as its autoscaler does. Every verb is limited
+// to the cluster's name, which works for list and watch because the autoscaler
+// watches with a metadata.name field selector.
 func (r *PolarsClusterReconciler) reconcileScalingRBAC(ctx context.Context, cluster *computev1.PolarsCluster) error {
+	if !autoscalingEnabled(cluster) {
+		return nil
+	}
+
 	meta := v1.ObjectMeta{Name: scalingRBACName(cluster), Namespace: cluster.Namespace}
 	role := &rbacv1.Role{ObjectMeta: meta}
 	binding := &rbacv1.RoleBinding{ObjectMeta: meta}
-
-	if !autoscalingEnabled(cluster) {
-		for _, obj := range []client.Object{binding, role} {
-			if err := r.deleteOwned(ctx, cluster, obj); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
 
 	labels := standardLabels(cluster, componentScheduler)
 	if err := r.applyOwned(ctx, cluster, role, rbacv1ac.Role(meta.Name, meta.Namespace).

@@ -14,6 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/events"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -148,12 +149,11 @@ var _ = Describe("PolarsCluster Controller", func() {
 				}
 			}
 
-			By("verifying the scheduler pod is created with a template hash")
+			By("verifying the scheduler pod is created")
 			var schedulerPod corev1.Pod
 			Expect(k8sClient.Get(ctx, types.NamespacedName{
 				Name: resourceName + "-scheduler", Namespace: resourceNamespace,
 			}, &schedulerPod)).To(Succeed())
-			Expect(schedulerPod.Labels).To(HaveKey(templateHashLabel))
 			Expect(schedulerPod.Annotations).To(HaveKeyWithValue("karpenter.sh/do-not-disrupt", "true"))
 
 			By("verifying the status reflects the reconciled generation")
@@ -556,7 +556,7 @@ func drainEvents(recorder *events.FakeRecorder) []string {
 }
 
 var _ = Describe("PolarsCluster lifecycle events", func() {
-	It("should record events for pod creation, template-change recreation, scale-down, and stopped-pod replacement", func() {
+	It("should record events for pod creation, scale-down, and stopped-pod replacement", func() {
 		ctx := context.Background()
 		name := types.NamespacedName{Name: "lifecycle-events", Namespace: validationNamespace}
 		cluster := &computev1.PolarsCluster{
@@ -572,8 +572,11 @@ var _ = Describe("PolarsCluster lifecycle events", func() {
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
 					},
-					Replicas: 2,
+					Replicas:    2,
+					MinReplicas: ptr.To[int32](0),
 				},
+				WorkersPerQuery: &computev1.WorkersPerQuerySpec{Default: ptr.To[int32](1)},
+				Version:         computev1.LatestVersion,
 			},
 		}
 		Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
@@ -595,15 +598,6 @@ var _ = Describe("PolarsCluster lifecycle events", func() {
 			}
 		}
 		Expect(workerCreated).To(Equal(2), "expected one WorkerPodCreated event per desired replica")
-
-		By("changing the scheduler podTemplate to trigger a template-change recreate")
-		Expect(k8sClient.Get(ctx, name, cluster)).To(Succeed())
-		cluster.Spec.Scheduler.PodTemplate.Spec.Containers[0].Env = []corev1.EnvVar{{Name: "MARKER", Value: "1"}}
-		Expect(k8sClient.Update(ctx, cluster)).To(Succeed())
-
-		_, err = reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: name})
-		Expect(err).NotTo(HaveOccurred())
-		Expect(drainEvents(recorder)).To(ContainElement(ContainSubstring("SchedulerPodRecreating")))
 
 		By("scaling the worker pool down to 1 replica")
 		Expect(k8sClient.Get(ctx, name, cluster)).To(Succeed())

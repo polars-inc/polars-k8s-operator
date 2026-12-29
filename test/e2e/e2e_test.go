@@ -337,10 +337,10 @@ var _ = Describe("Manager", Ordered, func() {
 				"{.spec.containers[0].volumeMounts[?(@.name=='release-data')].subPath}")).To(BeEmpty())
 		})
 
-		It("should default the scheduler and worker pods to the namespace's default ServiceAccount when serviceAccount is unset", func() {
+		It("should give an autoscaling scheduler its own ServiceAccount and the workers the default one when serviceAccount is unset", func() {
 			schedulerSA, err := podServiceAccountName(clusterNamespace, schedulerPodNameForCluster(e2ePolarsClusterName))
 			Expect(err).NotTo(HaveOccurred())
-			Expect(schedulerSA).To(Equal("default"))
+			Expect(schedulerSA).To(Equal(e2ePolarsClusterName + "-scheduler"))
 
 			selector, err := selectorForWorkerPool(clusterNamespace, e2ePolarsClusterName)
 			Expect(err).NotTo(HaveOccurred())
@@ -428,7 +428,7 @@ var _ = Describe("Manager", Ordered, func() {
 			Expect(hostname).To(Equal(e2ePolarsClusterName + "-scheduler-internal"))
 		})
 
-		itRecreatesSchedulerOnTemplateChange(busyboxSpecConfig)
+		itRecreatesDeletedScheduler(busyboxSpecConfig)
 		itScalesTheWorkerPool(busyboxSpecConfig, "up", 3)
 		itScalesTheWorkerPool(busyboxSpecConfig, "down", 1)
 
@@ -682,9 +682,7 @@ var _ = Describe("Manager", Ordered, func() {
 			itReconcilesWorkerPool(realImageSpecConfig, realImagePolarsClusterManifest(clusterNamespace, realImageClusterName), 1)
 			itCreatesAndReadiesSchedulerPod(realImageSpecConfig)
 			itSetsOverallReadyCondition(realImageSpecConfig)
-			itScalesTheWorkerPool(realImageSpecConfig, "up", 2)
-			itScalesTheWorkerPool(realImageSpecConfig, "down", 1)
-			itRecreatesSchedulerOnTemplateChange(realImageSpecConfig)
+			itRecreatesDeletedScheduler(realImageSpecConfig)
 			itAutoscalesForQueries(realImageSpecConfig)
 		})
 
@@ -1060,8 +1058,8 @@ func itScalesTheWorkerPool(cfg sharedSpecConfig, direction string, to int) {
 	})
 }
 
-func itRecreatesSchedulerOnTemplateChange(cfg sharedSpecConfig) {
-	It("should recreate the scheduler pod when its template changes", func() {
+func itRecreatesDeletedScheduler(cfg sharedSpecConfig) {
+	It("should recreate a deleted scheduler pod", func() {
 		schedulerPod := schedulerPodNameForCluster(cfg.clusterName)
 
 		By("capturing the current scheduler pod UID")
@@ -1071,24 +1069,18 @@ func itRecreatesSchedulerOnTemplateChange(cfg sharedSpecConfig) {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(oldUID).NotTo(BeEmpty())
 
-		By("patching the scheduler pod template with a new env var")
-		cmd = exec.Command("kubectl", "patch", "polarscluster", cfg.clusterName, "-n", cfg.namespace,
-			"--type=json",
-			"-p", `[{"op":"add","path":"/spec/scheduler/podTemplate/spec/containers/0/env","value":[{"name":"ROLLOUT_MARKER","value":"1"}]}]`)
+		By("deleting the scheduler pod")
+		cmd = exec.Command("kubectl", "delete", "pod", schedulerPod, "-n", cfg.namespace)
 		_, err = utils.Run(cmd)
 		Expect(err).NotTo(HaveOccurred())
 
-		By("verifying a replacement scheduler pod comes up with the new env var")
+		By("verifying a replacement scheduler pod comes up")
 		Eventually(func(g Gomega) {
 			cmd := exec.Command("kubectl", "get", "pod", schedulerPod, "-n", cfg.namespace,
 				"-o", "jsonpath={.metadata.uid}")
 			newUID, err := utils.Run(cmd)
 			g.Expect(err).NotTo(HaveOccurred())
 			g.Expect(newUID).NotTo(Equal(oldUID))
-
-			marker, err := containerEnvValue(cfg.namespace, schedulerPod, "ROLLOUT_MARKER")
-			g.Expect(err).NotTo(HaveOccurred())
-			g.Expect(marker).To(Equal("1"))
 		}, cfg.readyTimeout, cfg.pollInterval).Should(Succeed())
 
 		By("verifying the replacement scheduler becomes ready and the cluster returns to Ready")
@@ -1320,6 +1312,9 @@ func busyboxPolarsCluster(ns, name string, replicas int32) *computev1.PolarsClus
 
 func polarsClusterManifest(ns, name string, poolReplicas int) string {
 	cluster := busyboxPolarsCluster(ns, name, int32(poolReplicas))
+	cluster.Spec.Version = "0.8.4"
+	cluster.Spec.WorkerPool.MinReplicas = ptr.To[int32](0)
+	cluster.Spec.WorkersPerQuery = &computev1.WorkersPerQuerySpec{Default: ptr.To[int32](1)}
 	cluster.Spec.AnonymousResults = &computev1.AnonymousResultsSpec{
 		S3: &computev1.AnonymousResultsS3Spec{Endpoint: anonymousResultsS3Endpoint},
 	}
@@ -1378,15 +1373,6 @@ func realImageAutoscalingPolarsClusterManifest(ns, name string) string {
 }
 
 func realImagePolarsCluster(ns, name string) *computev1.PolarsCluster {
-	// The scheduler podTemplate only names the container (matching the one
-	// the operator composes, so they merge): it gives the shared
-	// template-change spec's JSON patch an existing path to add env vars
-	// under. Everything else — images, commands, and the real TCP/gRPC
-	// readiness probes — comes from the composed runtime.
-	schedulerStub := &corev1.PodTemplateSpec{
-		Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "scheduler"}}},
-	}
-
 	cluster := newPolarsCluster(ns, name)
 	cluster.Spec = computev1.PolarsClusterSpec{
 		AcceptEula: true,
@@ -1404,9 +1390,6 @@ func realImagePolarsCluster(ns, name string) *computev1.PolarsCluster {
 					PullPolicy: corev1.PullNever,
 				},
 			},
-		},
-		Scheduler: &computev1.SchedulerSpec{
-			PodTemplate: schedulerStub,
 		},
 		WorkerPool: computev1.WorkerPoolDeclaration{
 			Replicas: 1,

@@ -113,14 +113,6 @@ var _ = Describe("PolarsCluster autoscaling", func() {
 		Expect(k8sClient.Patch(ctx, cluster, client.RawPatch(types.MergePatchType, []byte(patch)))).To(Succeed())
 		reconcileCluster()
 		Expect(workers()).To(ConsistOf(keep))
-
-		By("revoking the scheduler's access once autoscaling is turned off")
-		Expect(k8sClient.Get(ctx, name, cluster)).To(Succeed())
-		cluster.Spec.WorkerPool.MinReplicas = nil
-		Expect(k8sClient.Update(ctx, cluster)).To(Succeed())
-		reconcileCluster()
-		Expect(apierrors.IsNotFound(k8sClient.Get(ctx, rbacName, &rbacv1.Role{}))).To(BeTrue())
-		Expect(apierrors.IsNotFound(k8sClient.Get(ctx, rbacName, &rbacv1.RoleBinding{}))).To(BeTrue())
 	})
 
 	DescribeTable("rejecting inconsistent autoscaling settings",

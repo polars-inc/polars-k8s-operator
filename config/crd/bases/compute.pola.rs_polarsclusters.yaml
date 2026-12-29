@@ -20448,6 +20448,14 @@ spec:
                 - message: minReplicas must not exceed maxReplicas
                   rule: '!has(self.minReplicas) || !has(self.maxReplicas) || self.minReplicas
                     <= self.maxReplicas'
+                - fieldPath: .minReplicas
+                  message: autoscaling can't be turned on or off after creation; recreate
+                    the cluster to change it
+                  rule: has(self.minReplicas) == has(oldSelf.minReplicas)
+                - fieldPath: .replicas
+                  message: can only change after creation on a cluster with autoscaling
+                    (workerPool.minReplicas)
+                  rule: has(oldSelf.minReplicas) || self.replicas == oldSelf.replicas
               workersPerQuery:
                 description: WorkersPerQuery sets how many workers each query uses.
                 properties:
@@ -20480,6 +20488,115 @@ spec:
                 enables autoscaling
               rule: '!has(self.workerPool.minReplicas) || (has(self.workersPerQuery)
                 && has(self.workersPerQuery.default))'
+            - fieldPath: .acceptEula
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.acceptEula) ? has(oldSelf.acceptEula) && self.acceptEula
+                == oldSelf.acceptEula : !(has(oldSelf.acceptEula))'
+            - fieldPath: .allowAnonymousUsers
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.allowAnonymousUsers) ? has(oldSelf.allowAnonymousUsers)
+                && self.allowAnonymousUsers == oldSelf.allowAnonymousUsers : !(has(oldSelf.allowAnonymousUsers))'
+            - fieldPath: .allowLocalScans
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.allowLocalScans) ? has(oldSelf.allowLocalScans) && self.allowLocalScans
+                == oldSelf.allowLocalScans : !(has(oldSelf.allowLocalScans))'
+            - fieldPath: .allowLocalSinks
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.allowLocalSinks) ? has(oldSelf.allowLocalSinks) && self.allowLocalSinks
+                == oldSelf.allowLocalSinks : !(has(oldSelf.allowLocalSinks))'
+            - fieldPath: .anonymousResults
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.anonymousResults) ? has(oldSelf.anonymousResults) &&
+                self.anonymousResults == oldSelf.anonymousResults : !(has(oldSelf.anonymousResults))'
+            - fieldPath: .checkpoint
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.checkpoint) ? has(oldSelf.checkpoint) && self.checkpoint
+                == oldSelf.checkpoint : !(has(oldSelf.checkpoint))'
+            - fieldPath: .clusterDomain
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.clusterDomain) ? has(oldSelf.clusterDomain) && self.clusterDomain
+                == oldSelf.clusterDomain : !(has(oldSelf.clusterDomain))'
+            - fieldPath: .clusterID
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.clusterID) ? has(oldSelf.clusterID) && self.clusterID
+                == oldSelf.clusterID : !(has(oldSelf.clusterID))'
+            - fieldPath: .hostMetrics
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.hostMetrics) ? has(oldSelf.hostMetrics) && self.hostMetrics
+                == oldSelf.hostMetrics : !(has(oldSelf.hostMetrics))'
+            - fieldPath: .imagePullSecrets
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.imagePullSecrets) ? has(oldSelf.imagePullSecrets) &&
+                self.imagePullSecrets == oldSelf.imagePullSecrets : !(has(oldSelf.imagePullSecrets))'
+            - fieldPath: .license
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.license) ? has(oldSelf.license) && self.license == oldSelf.license
+                : !(has(oldSelf.license))'
+            - fieldPath: .lineage
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.lineage) ? has(oldSelf.lineage) && self.lineage == oldSelf.lineage
+                : !(has(oldSelf.lineage))'
+            - fieldPath: .logLevel
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.logLevel) ? has(oldSelf.logLevel) && self.logLevel ==
+                oldSelf.logLevel : !(has(oldSelf.logLevel))'
+            - fieldPath: .observatory
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.observatory) ? has(oldSelf.observatory) && self.observatory
+                == oldSelf.observatory : !(has(oldSelf.observatory))'
+            - fieldPath: .runtime
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.runtime) ? has(oldSelf.runtime) && self.runtime == oldSelf.runtime
+                : !(has(oldSelf.runtime))'
+            - fieldPath: .scheduler.podTemplate
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.scheduler) && has(self.scheduler.podTemplate) ? has(oldSelf.scheduler)
+                && has(oldSelf.scheduler.podTemplate) && self.scheduler.podTemplate
+                == oldSelf.scheduler.podTemplate : !(has(oldSelf.scheduler) && has(oldSelf.scheduler.podTemplate))'
+            - fieldPath: .scheduler.serviceAccount
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.scheduler) && has(self.scheduler.serviceAccount) ? has(oldSelf.scheduler)
+                && has(oldSelf.scheduler.serviceAccount) && self.scheduler.serviceAccount
+                == oldSelf.scheduler.serviceAccount : !(has(oldSelf.scheduler) &&
+                has(oldSelf.scheduler.serviceAccount))'
+            - fieldPath: .telemetry
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.telemetry) ? has(oldSelf.telemetry) && self.telemetry
+                == oldSelf.telemetry : !(has(oldSelf.telemetry))'
+            - fieldPath: .version
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.version) ? has(oldSelf.version) && self.version == oldSelf.version
+                : !(has(oldSelf.version))'
+            - fieldPath: .workerPool.shuffleData
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.workerPool) && has(self.workerPool.shuffleData) ? has(oldSelf.workerPool)
+                && has(oldSelf.workerPool.shuffleData) && self.workerPool.shuffleData
+                == oldSelf.workerPool.shuffleData : !(has(oldSelf.workerPool) && has(oldSelf.workerPool.shuffleData))'
+            - fieldPath: .workersPerQuery
+              message: can't be changed after creation; recreate the cluster to change
+                it
+              rule: 'has(self.workersPerQuery) ? has(oldSelf.workersPerQuery) && self.workersPerQuery
+                == oldSelf.workersPerQuery : !(has(oldSelf.workersPerQuery))'
           status:
             description: status defines the observed state of PolarsCluster
             properties:

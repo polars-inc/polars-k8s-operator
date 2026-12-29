@@ -900,7 +900,9 @@ _Appears in:_
 
 
 
-WorkerPoolDeclaration defines the desired state of a PolarsCluster's worker pool.
+WorkerPoolDeclaration defines the desired state of a PolarsCluster's worker
+pool. Changing anything but the replica fields replaces all workers at once,
+which interrupts running queries.
 
 
 
