@@ -45,6 +45,7 @@ rules:
   - get
   - list
   - patch
+  - scale-only
   - update
   - watch
 - apiGroups:

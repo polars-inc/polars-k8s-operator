@@ -18,6 +18,10 @@ func autoscalingEnabled(cluster *computev1.PolarsCluster) bool {
 	return cluster.Spec.WorkerPool.MinReplicas != nil
 }
 
+// scaleOnlyVerb marks the accounts that the chart's admission policy limits to
+// scaling. It grants nothing by itself.
+const scaleOnlyVerb = "scale-only"
+
 // scalingRBACName names the Role and RoleBinding that let the scheduler
 // resize its own worker pool.
 func scalingRBACName(cluster *computev1.PolarsCluster) string {
@@ -51,7 +55,7 @@ func (r *PolarsClusterReconciler) reconcileScalingRBAC(ctx context.Context, clus
 			WithAPIGroups(computev1.GroupVersion.Group).
 			WithResources("polarsclusters").
 			WithResourceNames(cluster.Name).
-			WithVerbs("get", "list", "watch", "patch")),
+			WithVerbs("get", "list", "watch", "patch", scaleOnlyVerb)),
 		"ScalingRBAC"); err != nil {
 		return err
 	}

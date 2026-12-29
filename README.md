@@ -60,6 +60,18 @@ creates its own scheduler + worker pool:
 kubectl apply -f config/samples/<file>.yaml
 ```
 
+### Restrict autoscaling schedulers
+
+The scheduler of an autoscaling cluster may patch its own PolarsCluster to scale
+it. Code running in the scheduler can also use that to change the pods the
+operator creates. With `--set admissionPolicy.enabled=true` the chart installs a
+ValidatingAdmissionPolicy that only lets it change `workerPool.replicas` and
+`workerPool.workersToKeep`. This needs Kubernetes 1.30 or later.
+
+The policy applies to the ServiceAccount the scheduler runs as, and to nobody else.
+If you bring your own, don't give it the `update` verb on PolarsClusters, as that
+lifts the restriction.
+
 ## API Reference
 
 Generated reference documentation for the `PolarsCluster` custom resource lives in
