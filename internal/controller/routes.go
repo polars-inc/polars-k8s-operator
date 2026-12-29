@@ -218,7 +218,7 @@ func (r *PolarsClusterReconciler) reconcileRoutes(ctx context.Context, cluster *
 				return routesStatus{}, err
 			}
 			status.notReady(se.reason, se.Error())
-			if errors.Is(se, errConflict) || apierrors.IsForbidden(se) {
+			if errors.Is(se, errConflict) || isDenied(se) {
 				status.retryAfter = retryInterval
 			}
 			continue

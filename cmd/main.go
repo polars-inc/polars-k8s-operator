@@ -158,7 +158,7 @@ func main() {
 	}
 
 	// The Helm chart sets WATCH_NAMESPACE when it grants a namespaced Role instead of a ClusterRole.
-	var cacheOptions cache.Options
+	cacheOptions := cache.Options{ByObject: controller.CacheByObject()}
 	if watchNamespace := os.Getenv("WATCH_NAMESPACE"); watchNamespace != "" {
 		setupLog.Info("Watching a single namespace", "namespace", watchNamespace)
 		cacheOptions.DefaultNamespaces = map[string]cache.Config{watchNamespace: {}}
@@ -193,9 +193,10 @@ func main() {
 	}
 
 	if err := (&controller.PolarsClusterReconciler{
-		Client:   mgr.GetClient(),
-		Scheme:   mgr.GetScheme(),
-		Recorder: mgr.GetEventRecorder("polarscluster-controller"),
+		Client:    mgr.GetClient(),
+		APIReader: mgr.GetAPIReader(),
+		Scheme:    mgr.GetScheme(),
+		Recorder:  mgr.GetEventRecorder("polarscluster-controller"),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "polarscluster")
 		exit(1)

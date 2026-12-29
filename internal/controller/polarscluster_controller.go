@@ -24,10 +24,14 @@ import (
 	"k8s.io/client-go/util/workqueue"
 	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
+	"sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
 	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 	"github.com/polars-inc/polars-k8s-operator/internal/telemetry"
@@ -54,9 +58,9 @@ const (
 	fieldOwner = client.FieldOwner("polars-operator")
 
 	// retryInterval is how often a cluster retries an object whose name is
-	// taken by something it doesn't control, a route rejected as Forbidden, or
-	// routes while the Gateway API isn't installed: none of them clearing
-	// triggers a reconcile.
+	// taken by something it doesn't control, a denied route, or routes while
+	// the Gateway API isn't installed: none of them clearing triggers a
+	// reconcile. It's also the longest backoff between failed reconciles.
 	retryInterval = time.Minute
 
 	// routesSyncInterval is how often to check whether the first list of the
@@ -72,8 +76,10 @@ const (
 // PolarsClusterReconciler reconciles a PolarsCluster object
 type PolarsClusterReconciler struct {
 	client.Client
-	Scheme   *runtime.Scheme
-	Recorder events.EventRecorder
+	// APIReader reads from the API server, past the cache that Client uses.
+	APIReader client.Reader
+	Scheme    *runtime.Scheme
+	Recorder  events.EventRecorder
 
 	// watchRoutes starts watching Gateway API routes, whose CRDs must be
 	// installed. It returns the function kept in routesSynced, which reports
@@ -110,6 +116,9 @@ func (r *PolarsClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 	if err := r.Get(ctx, req.NamespacedName, cluster); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
+	if !cluster.DeletionTimestamp.IsZero() {
+		return ctrl.Result{}, nil
+	}
 
 	wasReady := meta.IsStatusConditionTrue(cluster.Status.Conditions, conditionReady)
 
@@ -136,7 +145,7 @@ func (r *PolarsClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		return ctrl.Result{}, err
 	}
 
-	schedulerStatus, schedulerMessage, err := r.reconcileScheduler(ctx, cluster)
+	schedulerStatus, schedulerMessage, schedulerCreated, err := r.reconcileScheduler(ctx, cluster)
 	if err != nil {
 		var se *specError
 		if errors.As(err, &se) {
@@ -155,7 +164,10 @@ func (r *PolarsClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		return ctrl.Result{}, err
 	}
 
-	workerPoolStatus, workerMessage, err := r.reconcileWorkerPool(ctx, cluster)
+	// Workers are only created after the scheduler, so a cluster that never got
+	// this far and whose scheduler didn't exist until now has none.
+	isNew := schedulerCreated && cluster.Status.ObservedGeneration == 0
+	workerPoolStatus, workerMessage, err := r.reconcileWorkerPool(ctx, cluster, isNew)
 	if err != nil {
 		var se *specError
 		if errors.As(err, &se) {
@@ -211,7 +223,7 @@ func (r *PolarsClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 // condType (mirrored onto conditionReady when condType differs) plus a
 // Warning Event. It's only requeued when its cause lies outside the spec,
 // where fixing it triggers no reconcile: a conflict is retried every
-// retryInterval, and Forbidden (a missing ServiceAccount, a quota) is
+// retryInterval, and a denial (a missing ServiceAccount, a quota, a webhook) is
 // returned for requeue-with-backoff.
 func (r *PolarsClusterReconciler) recordSpecError(ctx context.Context, cluster *computev1.PolarsCluster, condType string, se *specError) (ctrl.Result, error) {
 	meta.SetStatusCondition(&cluster.Status.Conditions, v1.Condition{
@@ -236,10 +248,10 @@ func (r *PolarsClusterReconciler) recordSpecError(ctx context.Context, cluster *
 	if err := r.Status().Update(ctx, cluster); err != nil {
 		return ctrl.Result{}, err
 	}
-	if errors.Is(se, errConflict) {
+	if errors.Is(se, errConflict) || errors.Is(se, errUnowned) {
 		return ctrl.Result{RequeueAfter: retryInterval}, nil
 	}
-	if apierrors.IsForbidden(se) {
+	if isDenied(se) {
 		return ctrl.Result{}, se
 	}
 	return ctrl.Result{}, nil
@@ -282,42 +294,46 @@ func podTemplateHash(spec *corev1.PodSpec) (string, error) {
 // reconcileScheduler creates the cluster's singleton scheduler pod if it
 // doesn't exist yet, recreates it when the computed template changed, and
 // reports whether it's currently Ready plus a message explaining why when
-// it's not.
-func (r *PolarsClusterReconciler) reconcileScheduler(ctx context.Context, cluster *computev1.PolarsCluster) (computev1.SchedulerStatus, string, error) {
+// it's not, and whether it just created the pod. Like a StatefulSet, it never
+// creates a replacement before the old pod is gone, even if the pod's node died.
+func (r *PolarsClusterReconciler) reconcileScheduler(ctx context.Context, cluster *computev1.PolarsCluster) (computev1.SchedulerStatus, string, bool, error) {
 	pod, err := BuildSchedulerPodTemplate(cluster)
 	if err != nil {
-		return computev1.SchedulerStatus{}, "", err
+		return computev1.SchedulerStatus{}, "", false, err
 	}
 	hash, err := podTemplateHash(&pod.Spec)
 	if err != nil {
-		return computev1.SchedulerStatus{}, "", err
+		return computev1.SchedulerStatus{}, "", false, err
 	}
 	pod.Labels[templateHashLabel] = hash
 
 	var existing corev1.Pod
 	err = r.Get(ctx, client.ObjectKey{Namespace: pod.Namespace, Name: pod.Name}, &existing)
 	if apierrors.IsNotFound(err) {
-		if err := controllerutil.SetControllerReference(cluster, &pod, r.Scheme); err != nil {
-			return computev1.SchedulerStatus{}, "", err
+		err = r.createScheduler(ctx, cluster, &pod)
+		if err == nil {
+			return computev1.SchedulerStatus{Ready: false}, "scheduler pod was just created", true, nil
 		}
-
-		if err := r.Create(ctx, &pod); err != nil {
-			return computev1.SchedulerStatus{}, "", classifyAPIError("SchedulerPodRejected", err)
+		if !apierrors.IsAlreadyExists(err) {
+			return computev1.SchedulerStatus{}, "", false, err
 		}
-		r.Recorder.Eventf(cluster, nil, corev1.EventTypeNormal, "SchedulerPodCreated", actionCreatePod, "Created scheduler pod %s", pod.Name)
-
-		return computev1.SchedulerStatus{Ready: false}, "scheduler pod was just created", nil
-	} else if err != nil {
-		return computev1.SchedulerStatus{}, "", err
+		// The cache lags behind, or leaves the pod out for lack of our label.
+		err = r.APIReader.Get(ctx, client.ObjectKeyFromObject(&pod), &existing)
+	}
+	if err != nil {
+		return computev1.SchedulerStatus{}, "", false, err
+	}
+	if !v1.IsControlledBy(&existing, cluster) {
+		return computev1.SchedulerStatus{}, "", false, schedulerPodConflict(cluster, &existing)
 	}
 
 	if existing.DeletionTimestamp.IsZero() && existing.Labels[templateHashLabel] != hash {
 		if err := r.Delete(ctx, &existing); err != nil && !apierrors.IsNotFound(err) {
-			return computev1.SchedulerStatus{}, "", err
+			return computev1.SchedulerStatus{}, "", false, err
 		}
 		r.Recorder.Eventf(cluster, nil, corev1.EventTypeNormal, "SchedulerPodRecreating", actionDeletePod, "Deleted scheduler pod %s for a template change", existing.Name)
 		// recreated on the next reconcile once the old pod is gone
-		return computev1.SchedulerStatus{Ready: false}, "scheduler pod is being recreated for a template change", nil
+		return computev1.SchedulerStatus{Ready: false}, "scheduler pod is being recreated for a template change", false, nil
 	}
 
 	// The kubelet never restarts a stopped pod, and its fixed name means it
@@ -325,23 +341,65 @@ func (r *PolarsClusterReconciler) reconcileScheduler(ctx context.Context, cluste
 	if existing.DeletionTimestamp.IsZero() && podIsStopped(&existing) {
 		reason := fmt.Sprintf("%s: %s", existing.Status.Phase, podNotReadyMessage(&existing))
 		if err := r.Delete(ctx, &existing); err != nil && !apierrors.IsNotFound(err) {
-			return computev1.SchedulerStatus{}, "", err
+			return computev1.SchedulerStatus{}, "", false, err
 		}
 		r.Recorder.Eventf(cluster, nil, corev1.EventTypeWarning, "SchedulerPodRecreating", actionDeletePod, "Deleted stopped scheduler pod %s (%s)", existing.Name, reason)
-		return computev1.SchedulerStatus{Ready: false}, "scheduler pod is being recreated after it stopped (" + reason + ")", nil
+		return computev1.SchedulerStatus{Ready: false}, "scheduler pod is being recreated after it stopped (" + reason + ")", false, nil
 	}
 
-	if podIsReady(&existing) {
-		return computev1.SchedulerStatus{Ready: true}, "", nil
+	if !existing.DeletionTimestamp.IsZero() {
+		return computev1.SchedulerStatus{Ready: false}, "scheduler pod is terminating", false, nil
 	}
-	return computev1.SchedulerStatus{Ready: false}, podNotReadyMessage(&existing), nil
+	if podIsReady(&existing) {
+		return computev1.SchedulerStatus{Ready: true}, "", false, nil
+	}
+	return computev1.SchedulerStatus{Ready: false}, podNotReadyMessage(&existing), false, nil
+}
+
+// createScheduler creates the scheduler pod, unless pods of an earlier cluster
+// with this name still run. Both clusters share the Services' selectors and by
+// default the cluster ID, so those pods would join this cluster.
+func (r *PolarsClusterReconciler) createScheduler(ctx context.Context, cluster *computev1.PolarsCluster, pod *corev1.Pod) error {
+	var pods corev1.PodList
+	if err := r.List(ctx, &pods, client.MatchingLabels{clusterLabel: cluster.Name}, client.InNamespace(cluster.Namespace)); err != nil {
+		return err
+	}
+	for i := range pods.Items {
+		other := &pods.Items[i]
+		if !v1.IsControlledBy(other, cluster) && other.DeletionTimestamp.IsZero() && !podIsStopped(other) {
+			return schedulerPodConflict(cluster, other)
+		}
+	}
+
+	if err := controllerutil.SetControllerReference(cluster, pod, r.Scheme); err != nil {
+		return err
+	}
+	if err := r.Create(ctx, pod); err != nil {
+		return classifyAPIError("SchedulerPodRejected", err)
+	}
+	r.Recorder.Eventf(cluster, nil, corev1.EventTypeNormal, "SchedulerPodCreated", actionCreatePod, "Created scheduler pod %s", pod.Name)
+	return nil
+}
+
+// schedulerPodConflict reports a pod that keeps the scheduler from being
+// created and that isn't this cluster's to delete.
+func schedulerPodConflict(cluster *computev1.PolarsCluster, pod *corev1.Pod) *specError {
+	const reason = "SchedulerPodConflict"
+	owner := v1.GetControllerOf(pod)
+	switch {
+	case owner == nil:
+		return specErrorf(reason, "Pod %s is %w; delete it to continue", pod.Name, errUnowned)
+	case owner.Kind == "PolarsCluster" && owner.APIVersion == computev1.GroupVersion.String() && owner.Name == cluster.Name:
+		return specErrorf(reason, "Pod %s is %w: waiting for the deleted PolarsCluster with the same name to be cleaned up", pod.Name, errUnowned)
+	}
+	return specErrorf(reason, "Pod %s is %w: %s %s", pod.Name, errConflict, owner.Kind, owner.Name)
 }
 
 // reconcileWorkerPool creates/deletes pods for cluster.Spec.WorkerPool to
 // match its desired replica count, recreating pods whose computed template
 // changed, and returns the resulting observed status plus a message
 // explaining why the pool isn't fully ready when it isn't.
-func (r *PolarsClusterReconciler) reconcileWorkerPool(ctx context.Context, cluster *computev1.PolarsCluster) (computev1.WorkerPoolStatus, string, error) {
+func (r *PolarsClusterReconciler) reconcileWorkerPool(ctx context.Context, cluster *computev1.PolarsCluster, isNew bool) (computev1.WorkerPoolStatus, string, error) {
 	log := logf.FromContext(ctx)
 	wp := &cluster.Spec.WorkerPool
 
@@ -359,34 +417,27 @@ func (r *PolarsClusterReconciler) reconcileWorkerPool(ctx context.Context, clust
 		return computev1.WorkerPoolStatus{}, "", err
 	}
 
-	// we may temporarily have more pods than allowed due to not waiting for the grace period
-	var managedPods corev1.PodList
-	if err := r.List(ctx, &managedPods,
-		client.MatchingLabels{clusterLabel: cluster.Name, componentLabel: componentWorker},
-		client.InNamespace(cluster.Namespace),
-	); err != nil {
+	pods, err := r.workerPods(ctx, r.Client, cluster)
+	if err != nil {
 		return computev1.WorkerPoolStatus{}, "", err
 	}
-
-	var activeManagedPods []corev1.Pod
-	for _, pod := range managedPods.Items {
-		if !pod.DeletionTimestamp.IsZero() {
-			continue
+	// we may temporarily have more pods than allowed due to not waiting for the grace period
+	activeManagedPods, outdatedPods := splitWorkers(pods, hash)
+	if !isNew && (len(outdatedPods) > 0 || len(activeManagedPods) != int(wp.Replicas)) {
+		// The cache may not have caught up with our own creates and deletes,
+		// and acting on that would repeat them. A new cluster has neither, and
+		// this read can take 100ms on a busy API server.
+		if pods, err = r.workerPods(ctx, r.APIReader, cluster); err != nil {
+			return computev1.WorkerPoolStatus{}, "", err
 		}
-		if pod.Labels[templateHashLabel] != hash {
-			if err := r.Delete(ctx, &pod); err != nil && !apierrors.IsNotFound(err) {
-				return computev1.WorkerPoolStatus{}, "", err
-			}
-			r.Recorder.Eventf(cluster, nil, corev1.EventTypeNormal, "WorkerPodRecreating", actionDeletePod, "Deleted worker pod %s for a template change", pod.Name)
-			continue
+		activeManagedPods, outdatedPods = splitWorkers(pods, hash)
+	}
+	for i := range outdatedPods {
+		pod := &outdatedPods[i]
+		if err := r.Delete(ctx, pod); err != nil && !apierrors.IsNotFound(err) {
+			return computev1.WorkerPoolStatus{}, "", err
 		}
-		// Like a ReplicaSet: a stopped pod no longer counts, so it gets
-		// replaced, but it is left for inspection until a template change
-		// or the cluster's deletion removes it.
-		if podIsStopped(&pod) {
-			continue
-		}
-		activeManagedPods = append(activeManagedPods, pod)
+		r.Recorder.Eventf(cluster, nil, corev1.EventTypeNormal, "WorkerPodRecreating", actionDeletePod, "Deleted worker pod %s for a template change", pod.Name)
 	}
 
 	var lackingPodCount = int(wp.Replicas) - len(activeManagedPods)
@@ -453,7 +504,7 @@ func (r *PolarsClusterReconciler) reconcileWorkerPool(ctx context.Context, clust
 		) < 0 {
 			// Report the pod stuck longest. The name tie-break matters: the
 			// cache lists pods in map order, and a message that changes
-			// between reconciles rewrites status and re-triggers reconciliation.
+			// between reconciles rewrites status.
 			notReadyPod = pod
 		}
 	}
@@ -473,6 +524,37 @@ func (r *PolarsClusterReconciler) reconcileWorkerPool(ctx context.Context, clust
 	}
 
 	return status, message, nil
+}
+
+// workerPods lists the worker pods that cluster controls. Pods of an earlier
+// cluster with the same name carry the same labels.
+func (r *PolarsClusterReconciler) workerPods(ctx context.Context, reader client.Reader, cluster *computev1.PolarsCluster) ([]corev1.Pod, error) {
+	var pods corev1.PodList
+	if err := reader.List(ctx, &pods,
+		client.MatchingLabels{clusterLabel: cluster.Name, componentLabel: componentWorker},
+		client.InNamespace(cluster.Namespace),
+	); err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(pods.Items, func(pod corev1.Pod) bool { return !v1.IsControlledBy(&pod, cluster) }), nil
+}
+
+// splitWorkers returns the pods that count towards the pool and the ones to
+// replace because they were created from another template.
+//
+// Like a ReplicaSet, stopped pods are in neither: they get replaced, but are
+// left for inspection until a template change or the cluster's deletion.
+func splitWorkers(pods []corev1.Pod, hash string) (active, outdated []corev1.Pod) {
+	for _, pod := range pods {
+		switch {
+		case !pod.DeletionTimestamp.IsZero():
+		case pod.Labels[templateHashLabel] != hash:
+			outdated = append(outdated, pod)
+		case !podIsStopped(&pod):
+			active = append(active, pod)
+		}
+	}
+	return active, outdated
 }
 
 // reconcileServices creates or updates the scheduler, internal, and
@@ -690,16 +772,29 @@ func schedulerPodName(cluster *computev1.PolarsCluster) string {
 	return fmt.Sprintf("%s-scheduler", cluster.Name)
 }
 
+// CacheByObject limits the cached pods to the ones this operator created.
+// Caching every pod runs the operator out of memory on a large Kubernetes
+// cluster.
+func CacheByObject() map[client.Object]cache.ByObject {
+	var managed client.ListOptions
+	client.HasLabels{clusterLabel}.ApplyToList(&managed)
+	return map[client.Object]cache.ByObject{&corev1.Pod{}: {Label: managed.LabelSelector}}
+}
+
 // SetupWithManager sets up the controller with the Manager.
 func (r *PolarsClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	ctrlr, err := ctrl.NewControllerManagedBy(mgr).
-		For(&computev1.PolarsCluster{}).
+		// Our own status updates would otherwise trigger the next reconcile.
+		For(&computev1.PolarsCluster{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Owns(&corev1.Pod{}).
 		Owns(&corev1.Service{}).
 		Owns(&corev1.ServiceAccount{}).
 		Owns(&rbacv1.Role{}).
 		Owns(&rbacv1.RoleBinding{}).
 		Named("polarscluster").
+		WithOptions(controller.Options{
+			RateLimiter: workqueue.NewTypedItemExponentialFailureRateLimiter[ctrl.Request](5*time.Millisecond, retryInterval),
+		}).
 		Build(telemetry.TraceReconciler("PolarsCluster", r))
 	if err != nil {
 		return err

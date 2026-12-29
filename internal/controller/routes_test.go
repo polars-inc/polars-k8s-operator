@@ -89,6 +89,7 @@ var _ = Describe("PolarsCluster Gateway API routes", func() {
 	reconcileCluster := func(ctx context.Context, cluster *computev1.PolarsCluster, gatewayAPIInstalled bool) reconcile.Result {
 		reconciler := &PolarsClusterReconciler{
 			Client:      k8sClient,
+			APIReader:   k8sClient,
 			Scheme:      k8sClient.Scheme(),
 			Recorder:    events.NewFakeRecorder(10),
 			watchRoutes: func() (func() bool, error) { return routesSynced, nil },
@@ -311,7 +312,7 @@ var _ = Describe("PolarsCluster Gateway API routes", func() {
 			},
 		})
 
-		reconciler := &PolarsClusterReconciler{Client: rejectRoutes, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(10), routesSynced: routesSynced}
+		reconciler := &PolarsClusterReconciler{Client: rejectRoutes, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(10), routesSynced: routesSynced}
 		result, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(cluster)})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result.RequeueAfter).To(Equal(retryInterval))

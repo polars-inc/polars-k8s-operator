@@ -119,9 +119,10 @@ var _ = Describe("PolarsCluster Controller", func() {
 		It("should successfully reconcile the resource", func() {
 			By("Reconciling the created resource")
 			controllerReconciler := &PolarsClusterReconciler{
-				Client:   k8sClient,
-				Scheme:   k8sClient.Scheme(),
-				Recorder: events.NewFakeRecorder(10),
+				Client:    k8sClient,
+				APIReader: k8sClient,
+				Scheme:    k8sClient.Scheme(),
+				Recorder:  events.NewFakeRecorder(10),
 			}
 
 			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{
@@ -211,7 +212,7 @@ var _ = Describe("PolarsCluster validation", func() {
 		Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
 		defer func() { _ = k8sClient.Delete(ctx, cluster) }()
 
-		reconciler := &PolarsClusterReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(10)}
+		reconciler := &PolarsClusterReconciler{Client: k8sClient, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(10)}
 		_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: name})
 		Expect(err).NotTo(HaveOccurred())
 
@@ -316,7 +317,7 @@ var _ = Describe("PolarsCluster spec-error handling", func() {
 		defer func() { _ = k8sClient.Delete(ctx, cluster) }()
 
 		recorder := events.NewFakeRecorder(10)
-		reconciler := &PolarsClusterReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), Recorder: recorder}
+		reconciler := &PolarsClusterReconciler{Client: k8sClient, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: recorder}
 		_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: name})
 		Expect(err).NotTo(HaveOccurred())
 
@@ -351,7 +352,7 @@ var _ = Describe("PolarsCluster spec-error handling", func() {
 		defer func() { _ = k8sClient.Delete(ctx, cluster) }()
 
 		recorder := events.NewFakeRecorder(10)
-		reconciler := &PolarsClusterReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), Recorder: recorder}
+		reconciler := &PolarsClusterReconciler{Client: k8sClient, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: recorder}
 		_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: name})
 		Expect(err).NotTo(HaveOccurred())
 
@@ -395,7 +396,7 @@ var _ = Describe("PolarsCluster spec-error handling", func() {
 		defer func() { _ = k8sClient.Delete(ctx, cluster) }()
 
 		recorder := events.NewFakeRecorder(10)
-		reconciler := &PolarsClusterReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), Recorder: recorder}
+		reconciler := &PolarsClusterReconciler{Client: k8sClient, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: recorder}
 		_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: name})
 		Expect(err).NotTo(HaveOccurred())
 
@@ -443,7 +444,7 @@ var _ = Describe("PolarsCluster spec-error handling", func() {
 			},
 		})
 
-		reconciler := &PolarsClusterReconciler{Client: rejectPods, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(10)}
+		reconciler := &PolarsClusterReconciler{Client: rejectPods, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(10)}
 		_, err = reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: name})
 		Expect(apierrors.IsForbidden(err)).To(BeTrue(), "expected the Forbidden error to be returned for a requeue, got %v", err)
 
@@ -477,7 +478,7 @@ var _ = Describe("PolarsCluster spec-error handling", func() {
 		defer func() { _ = k8sClient.Delete(ctx, cluster) }()
 
 		recorder := events.NewFakeRecorder(10)
-		reconciler := &PolarsClusterReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), Recorder: recorder}
+		reconciler := &PolarsClusterReconciler{Client: k8sClient, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: recorder}
 
 		By("reconciling before the scheduler pod is Ready")
 		_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: name})
@@ -579,7 +580,7 @@ var _ = Describe("PolarsCluster lifecycle events", func() {
 		defer func() { _ = k8sClient.Delete(ctx, cluster) }()
 
 		recorder := events.NewFakeRecorder(20)
-		reconciler := &PolarsClusterReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), Recorder: recorder}
+		reconciler := &PolarsClusterReconciler{Client: k8sClient, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: recorder}
 
 		By("reconciling the initial creation")
 		_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: name})
@@ -656,6 +657,73 @@ var _ = Describe("PolarsCluster lifecycle events", func() {
 	})
 })
 
+var _ = Describe("PolarsCluster recreated with the same name", func() {
+	It("should leave the deleted cluster's pods alone and wait until they're gone", func() {
+		ctx := context.Background()
+		name := types.NamespacedName{Name: "recreated", Namespace: validationNamespace}
+		newCluster := func() *computev1.PolarsCluster {
+			return &computev1.PolarsCluster{
+				ObjectMeta: metav1.ObjectMeta{Name: name.Name, Namespace: name.Namespace},
+				Spec: computev1.PolarsClusterSpec{
+					License: testLicenseSpec,
+					Scheduler: &computev1.SchedulerSpec{
+						PodTemplate: &corev1.PodTemplateSpec{
+							Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentScheduler, Image: testStandInImage}}},
+						},
+					},
+					WorkerPool: computev1.WorkerPoolDeclaration{
+						PodTemplate: &corev1.PodTemplateSpec{
+							Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
+						},
+						Replicas: 2,
+					},
+				},
+			}
+		}
+		reconciler := &PolarsClusterReconciler{Client: k8sClient, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(20)}
+		ownersOfPods := func() []types.UID {
+			var pods corev1.PodList
+			Expect(k8sClient.List(ctx, &pods, client.InNamespace(name.Namespace), client.MatchingLabels{clusterLabel: name.Name})).To(Succeed())
+			owners := make([]types.UID, 0, len(pods.Items))
+			for _, pod := range pods.Items {
+				owners = append(owners, metav1.GetControllerOf(&pod).UID)
+			}
+			return owners
+		}
+
+		By("creating a cluster and deleting it while its pods still run")
+		deleted := newCluster()
+		Expect(k8sClient.Create(ctx, deleted)).To(Succeed())
+		_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: name})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(k8sClient.Delete(ctx, deleted)).To(Succeed())
+
+		By("reconciling a new cluster with the same name")
+		cluster := newCluster()
+		Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
+		defer func() { _ = k8sClient.Delete(ctx, cluster) }()
+		result, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: name})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(result.RequeueAfter).To(Equal(retryInterval))
+		Expect(ownersOfPods()).To(HaveExactElements(deleted.UID, deleted.UID, deleted.UID))
+
+		Expect(k8sClient.Get(ctx, name, cluster)).To(Succeed())
+		condition := meta.FindStatusCondition(cluster.Status.Conditions, conditionSchedulerReady)
+		Expect(condition).NotTo(BeNil())
+		Expect(condition.Status).To(Equal(metav1.ConditionFalse))
+		Expect(condition.Reason).To(Equal("SchedulerPodConflict"))
+
+		By("reconciling once the deleted cluster's objects are gone, which envtest has no garbage collector for")
+		for _, obj := range []client.Object{&corev1.Pod{}, &corev1.Service{}} {
+			Expect(k8sClient.DeleteAllOf(ctx, obj, client.InNamespace(name.Namespace),
+				client.MatchingLabels{"app.kubernetes.io/instance": name.Name}, client.GracePeriodSeconds(0))).To(Succeed())
+		}
+		_, err = reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: name})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(ownersOfPods()).To(HaveExactElements(cluster.UID, cluster.UID, cluster.UID))
+	})
+})
+
 var _ = Describe("PolarsCluster ServiceAccount reconciliation", func() {
 	It("should create and own the ServiceAccount when create is true", func() {
 		ctx := context.Background()
@@ -682,7 +750,7 @@ var _ = Describe("PolarsCluster ServiceAccount reconciliation", func() {
 		Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
 		defer func() { _ = k8sClient.Delete(ctx, cluster) }()
 
-		reconciler := &PolarsClusterReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(10)}
+		reconciler := &PolarsClusterReconciler{Client: k8sClient, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(10)}
 		_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: name})
 		Expect(err).NotTo(HaveOccurred())
 
@@ -717,7 +785,7 @@ var _ = Describe("PolarsCluster ServiceAccount reconciliation", func() {
 		Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
 		defer func() { _ = k8sClient.Delete(ctx, cluster) }()
 
-		reconciler := &PolarsClusterReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(10)}
+		reconciler := &PolarsClusterReconciler{Client: k8sClient, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(10)}
 		_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: name})
 		Expect(err).NotTo(HaveOccurred())
 
