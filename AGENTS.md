@@ -279,6 +279,10 @@ push, draft release, chart packaged but not published).
   Helm labels). The kustomize `config/default` tree is only used by `make
   deploy` during development; changes to the manager Deployment or static RBAC
   there need the same change in `chart/templates/`.
+- An operator only manages PolarsClusters that its own version created
+  (`status.operatorVersion`), so how pods are rendered can change between versions
+  without a migration. Everything it creates needs an owner reference to the
+  PolarsCluster, as that's what cleans up clusters of other versions.
 - `rbac.namespaced=true` renders Roles in the release namespace and sets
   `WATCH_NAMESPACE`, which restricts the manager's cache to that namespace.
 - `make helm-lint` lints the chart with each optional feature toggled (runs in

@@ -25,6 +25,9 @@ const (
 
 var version = "dev"
 
+// Version returns the operator's version.
+func Version() string { return version }
+
 func Setup(ctx context.Context) (zapOptions []zap.Option, shutdown func(context.Context) error, err error) {
 	if os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") == "" {
 		return nil, func(context.Context) error { return nil }, nil

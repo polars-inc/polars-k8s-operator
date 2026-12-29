@@ -462,9 +462,9 @@ func TestPodTemplateHash_ChangesWithSpec(t *testing.T) {
 	second, err := BuildWorkerPodTemplate(polarsCluster(corev1.Container{}))
 	g.Expect(err).NotTo(HaveOccurred())
 
-	firstHash, err := podTemplateHash(&first.Spec)
+	firstHash, err := podTemplateHash(&first)
 	g.Expect(err).NotTo(HaveOccurred())
-	secondHash, err := podTemplateHash(&second.Spec)
+	secondHash, err := podTemplateHash(&second)
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(firstHash).To(Equal(secondHash), "same spec must produce the same hash")
 
@@ -472,7 +472,7 @@ func TestPodTemplateHash_ChangesWithSpec(t *testing.T) {
 		Env: []corev1.EnvVar{{Name: "EXTRA", Value: "changed"}},
 	}))
 	g.Expect(err).NotTo(HaveOccurred())
-	changedHash, err := podTemplateHash(&changed.Spec)
+	changedHash, err := podTemplateHash(&changed)
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(changedHash).NotTo(Equal(firstHash), "changed spec must produce a different hash")
 }
