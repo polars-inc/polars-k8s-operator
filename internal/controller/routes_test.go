@@ -27,6 +27,11 @@ import (
 
 const testGatewayName = "compute"
 
+// noGatewayAPI is a client for a Kubernetes cluster without the Gateway API.
+type noGatewayAPI struct{ client.Client }
+
+func (noGatewayAPI) RESTMapper() meta.RESTMapper { return meta.NewDefaultRESTMapper(nil) }
+
 var _ = Describe("PolarsCluster Gateway API routes", func() {
 	gateway := gatewayv1.ParentReference{
 		Name:        testGatewayName,
@@ -79,13 +84,20 @@ var _ = Describe("PolarsCluster Gateway API routes", func() {
 		}
 	}
 
-	reconcileCluster := func(ctx context.Context, cluster *computev1.PolarsCluster, gatewayAPIEnabled bool) reconcile.Result {
+	routesSynced := func() bool { return true }
+
+	reconcileCluster := func(ctx context.Context, cluster *computev1.PolarsCluster, gatewayAPIInstalled bool) reconcile.Result {
 		reconciler := &PolarsClusterReconciler{
-			Client:            k8sClient,
-			Scheme:            k8sClient.Scheme(),
-			Recorder:          events.NewFakeRecorder(10),
-			GatewayAPIEnabled: gatewayAPIEnabled,
+			Client:      k8sClient,
+			Scheme:      k8sClient.Scheme(),
+			Recorder:    events.NewFakeRecorder(10),
+			watchRoutes: func() (func() bool, error) { return routesSynced, nil },
 		}
+		if !gatewayAPIInstalled {
+			reconciler.Client = noGatewayAPI{k8sClient}
+		}
+		_, _, err := reconciler.gatewayAPIAvailable()
+		Expect(err).NotTo(HaveOccurred())
 		result, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(cluster)})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), cluster)).To(Succeed())
@@ -299,7 +311,7 @@ var _ = Describe("PolarsCluster Gateway API routes", func() {
 			},
 		})
 
-		reconciler := &PolarsClusterReconciler{Client: rejectRoutes, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(10), GatewayAPIEnabled: true}
+		reconciler := &PolarsClusterReconciler{Client: rejectRoutes, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(10), routesSynced: routesSynced}
 		result, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(cluster)})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result.RequeueAfter).To(Equal(retryInterval))

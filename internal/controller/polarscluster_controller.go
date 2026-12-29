@@ -9,6 +9,7 @@ import (
 	"hash/fnv"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -27,7 +28,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
-	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 	"github.com/polars-inc/polars-k8s-operator/internal/telemetry"
@@ -54,9 +54,14 @@ const (
 	fieldOwner = client.FieldOwner("polars-operator")
 
 	// retryInterval is how often a cluster retries an object whose name is
-	// taken by something it doesn't control, or a route rejected as
-	// Forbidden: neither clearing triggers a reconcile.
+	// taken by something it doesn't control, a route rejected as Forbidden, or
+	// routes while the Gateway API isn't installed: none of them clearing
+	// triggers a reconcile.
 	retryInterval = time.Minute
+
+	// routesSyncInterval is how often to check whether the first list of the
+	// routes has finished.
+	routesSyncInterval = 5 * time.Second
 
 	maxConcurrentPodCreations = 4
 
@@ -70,7 +75,12 @@ type PolarsClusterReconciler struct {
 	Scheme   *runtime.Scheme
 	Recorder events.EventRecorder
 
-	GatewayAPIEnabled bool
+	// watchRoutes starts watching Gateway API routes, whose CRDs must be
+	// installed. It returns the function kept in routesSynced, which reports
+	// whether the cache has the routes. Reading them before that blocks.
+	watchRoutes  func() (func() bool, error)
+	routesMu     sync.Mutex
+	routesSynced func() bool
 }
 
 // +kubebuilder:rbac:groups=compute.pola.rs,resources=polarsclusters,verbs=get;list;watch;create;update;patch;delete
@@ -194,10 +204,7 @@ func (r *PolarsClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		r.Recorder.Eventf(cluster, nil, corev1.EventTypeWarning, "NotReady", actionReconcile, "%s", readyMessage)
 	}
 
-	if routes.retry {
-		return ctrl.Result{RequeueAfter: retryInterval}, nil
-	}
-	return ctrl.Result{}, nil
+	return ctrl.Result{RequeueAfter: routes.retryAfter}, nil
 }
 
 // recordSpecError surfaces a spec-caused error as a False condition of
@@ -685,19 +692,30 @@ func schedulerPodName(cluster *computev1.PolarsCluster) string {
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *PolarsClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
-	builder := ctrl.NewControllerManagedBy(mgr).
+	ctrlr, err := ctrl.NewControllerManagedBy(mgr).
 		For(&computev1.PolarsCluster{}).
 		Owns(&corev1.Pod{}).
 		Owns(&corev1.Service{}).
 		Owns(&corev1.ServiceAccount{}).
 		Owns(&rbacv1.Role{}).
-		Owns(&rbacv1.RoleBinding{})
-	if r.GatewayAPIEnabled {
-		builder = builder.
-			Owns(&gatewayv1.GRPCRoute{}).
-			Owns(&gatewayv1.HTTPRoute{})
-	}
-	return builder.
+		Owns(&rbacv1.RoleBinding{}).
 		Named("polarscluster").
-		Complete(telemetry.TraceReconciler("PolarsCluster", r))
+		Build(telemetry.TraceReconciler("PolarsCluster", r))
+	if err != nil {
+		return err
+	}
+	r.watchRoutes = func() (func() bool, error) { return watchRoutes(mgr, ctrlr) }
+
+	installed, err := GatewayAPIInstalled(mgr.GetRESTMapper())
+	if err != nil {
+		return err
+	}
+	if !installed {
+		mgr.GetLogger().Info("Gateway API route CRDs are not installed; routes are managed once they are")
+		return nil
+	}
+	// Calling routesSynced here would make the manager wait for the routes
+	// without a timeout.
+	r.routesSynced, err = r.watchRoutes()
+	return err
 }
