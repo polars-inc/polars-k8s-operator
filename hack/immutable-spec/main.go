@@ -1,4 +1,4 @@
-// Command immutable-spec adds rules to the PolarsCluster CRD that lock every
+// Command immutable-spec adds rules to the PolarsNanookCluster CRD that lock every
 // spec field after creation, except the editable ones below.
 package main
 

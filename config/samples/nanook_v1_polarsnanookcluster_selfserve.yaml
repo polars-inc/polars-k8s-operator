@@ -1,11 +1,11 @@
-apiVersion: compute.pola.rs/v1
-kind: PolarsCluster
+apiVersion: nanook.polars.io/v1
+kind: PolarsNanookCluster
 metadata:
   name: polars-selfserve
 spec:
   license:
     onPrem:
-      # Create this Secret from your Polars workspace's service account
+      # Create this Secret from your Polars Nanook workspace's service account
       # credentials (Workspace settings > Service accounts):
       #   kubectl create secret generic polars-workspace \
       #     --from-literal=clientID=<client id> \

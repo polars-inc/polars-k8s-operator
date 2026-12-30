@@ -1,4 +1,4 @@
 ## Append samples of your project ##
 resources:
-- compute_v1_polarscluster.yaml
+- nanook_v1_polarsnanookcluster.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

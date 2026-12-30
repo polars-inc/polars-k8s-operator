@@ -1,5 +1,5 @@
-apiVersion: compute.pola.rs/v1
-kind: PolarsCluster
+apiVersion: nanook.polars.io/v1
+kind: PolarsNanookCluster
 metadata:
   labels:
     app.kubernetes.io/name: polars-k8s-operator
@@ -7,8 +7,8 @@ metadata:
   name: polars-autoscaling
 spec:
   acceptEula: true
-  # Autoscaling needs Polars on-premises 0.8.4 or later.
-  version: "0.10.1"
+  # Autoscaling needs Polars Nanook Compute 0.12.0 or later.
+  version: "0.12.0"
   license:
     onPremEnterprise:
       secretName: license

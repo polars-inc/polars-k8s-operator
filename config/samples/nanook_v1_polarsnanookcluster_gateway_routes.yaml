@@ -5,8 +5,8 @@
 #
 # Requires the Gateway API v1.1+ CRDs and a Gateway whose listener allows
 # routes from this namespace.
-apiVersion: compute.pola.rs/v1
-kind: PolarsCluster
+apiVersion: nanook.polars.io/v1
+kind: PolarsNanookCluster
 metadata:
   name: polars-gateway-routes
 spec:

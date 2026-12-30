@@ -279,10 +279,10 @@ push, draft release, chart packaged but not published).
   Helm labels). The kustomize `config/default` tree is only used by `make
   deploy` during development; changes to the manager Deployment or static RBAC
   there need the same change in `chart/templates/`.
-- An operator only manages PolarsClusters that its own version created
+- An operator only manages PolarsNanookClusters that its own version created
   (`status.operatorVersion`), so how pods are rendered can change between versions
   without a migration. Everything it creates needs an owner reference to the
-  PolarsCluster, as that's what cleans up clusters of other versions.
+  PolarsNanookCluster, as that's what cleans up clusters of other versions.
 - Spec fields can't change after creation, unless `hack/immutable-spec` lists them
   as editable.
 - `rbac.namespaced=true` renders Roles in the release namespace and sets

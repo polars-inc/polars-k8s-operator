@@ -1,11 +1,11 @@
 # Polars Kubernetes Operator
 
-Kubernetes operator for managing Polars Clusters
+Kubernetes operator for managing Polars Nanook clusters
 
 ## Description
 
-This operator manages `PolarsCluster` custom resources, each running a
-[Polars On-Premises](https://docs.pola.rs/polars-on-premises/) cluster
+This operator manages `PolarsNanookCluster` custom resources, each running a
+[Polars Nanook](https://docs.nanook.polars.io/) cluster
 (scheduler + worker pool) on Kubernetes. It composes the scheduler/worker
 Deployments, Services, optional Gateway API routes, licensing, and storage
 config from a single CR.
@@ -25,9 +25,9 @@ helm repo add polars-inc https://polars-inc.github.io/helm-charts
 helm install polars-k8s-operator polars-inc/polars-k8s-operator
 ```
 
-By default the operator gets a ClusterRole and reconciles PolarsClusters in every
+By default the operator gets a ClusterRole and reconciles PolarsNanookClusters in every
 namespace. With `--set rbac.namespaced=true` it gets a Role in the release
-namespace instead and only reconciles PolarsClusters there. Installing the CRD
+namespace instead and only reconciles PolarsNanookClusters there. Installing the CRD
 and the chart's ClusterRoles still needs cluster-scoped rights.
 
 Metrics are served over plain HTTP on port 8080; `serviceMonitor.enabled=true`
@@ -45,7 +45,7 @@ kubectl apply --server-side -f https://github.com/polars-inc/polars-k8s-operator
 apply, hence `--server-side`. Each release also ships `crds.yaml` with only the
 CRD.
 
-### Create a PolarsCluster
+### Create a PolarsNanookCluster
 
 Apply the quickstart sample (On-Prem Enterprise license):
 
@@ -62,19 +62,19 @@ kubectl apply -f config/samples/<file>.yaml
 
 ### Restrict autoscaling schedulers
 
-The scheduler of an autoscaling cluster may patch its own PolarsCluster to scale
+The scheduler of an autoscaling cluster may patch its own PolarsNanookCluster to scale
 it. Code running in the scheduler can also use that to change the pods the
 operator creates. With `--set admissionPolicy.enabled=true` the chart installs a
 ValidatingAdmissionPolicy that only lets it change `workerPool.replicas` and
 `workerPool.workersToKeep`. This needs Kubernetes 1.30 or later.
 
 The policy applies to the ServiceAccount the scheduler runs as, and to nobody else.
-If you bring your own, don't give it the `update` verb on PolarsClusters, as that
+If you bring your own, don't give it the `update` verb on PolarsNanookClusters, as that
 lifts the restriction.
 
 ## API Reference
 
-Generated reference documentation for the `PolarsCluster` custom resource lives in
+Generated reference documentation for the `PolarsNanookCluster` custom resource lives in
 [docs/api.md](docs/api.md). It is generated from the Go types in `api/v1`.
 After changing them, run `make api-docs` and commit the result (CI fails on stale docs).
 

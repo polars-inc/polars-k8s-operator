@@ -4,14 +4,16 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.21.0
-  name: polarsclusters.compute.pola.rs
+  name: polarsnanookclusters.nanook.polars.io
 spec:
-  group: compute.pola.rs
+  group: nanook.polars.io
   names:
-    kind: PolarsCluster
-    listKind: PolarsClusterList
-    plural: polarsclusters
-    singular: polarscluster
+    kind: PolarsNanookCluster
+    listKind: PolarsNanookClusterList
+    plural: polarsnanookclusters
+    shortNames:
+    - nanook
+    singular: polarsnanookcluster
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
@@ -32,7 +34,7 @@ spec:
       jsonPath: .status.workerPool.readyReplicas
       name: Available
       type: integer
-    - description: Polars on-premises release
+    - description: Polars Nanook Compute release
       jsonPath: .spec.version
       name: Version
       type: string
@@ -42,7 +44,8 @@ spec:
     name: v1
     schema:
       openAPIV3Schema:
-        description: PolarsCluster is the Schema for the polarsclusters API
+        description: PolarsNanookCluster is the Schema for the polarsnanookclusters
+          API
         properties:
           apiVersion:
             description: |-
@@ -62,7 +65,7 @@ spec:
           metadata:
             type: object
           spec:
-            description: spec defines the desired state of PolarsCluster
+            description: spec defines the desired state of PolarsNanookCluster
             properties:
               acceptEula:
                 default: false
@@ -82,7 +85,7 @@ spec:
                   Disabling this prevents all local reads; it is not possible to allow
                   only specific scan locations. Users can alternatively configure scans
                   that read from object storage. More info:
-                  https://docs.pola.rs/user-guide/io/cloud-storage/#reading-from-cloud-storage
+                  https://docs.polars.io/user-guide/io/cloud-storage/#reading-from-cloud-storage
                 type: boolean
               allowLocalSinks:
                 default: true
@@ -91,7 +94,7 @@ spec:
                   Disabling this prevents all local writes; it is not possible to allow
                   only specific sink locations. Users can alternatively configure sinks
                   that write to object storage. More info:
-                  https://docs.pola.rs/user-guide/io/cloud-storage/#writing-to-cloud-storage
+                  https://docs.polars.io/user-guide/io/cloud-storage/#writing-to-cloud-storage
                 type: boolean
               anonymousResults:
                 description: |-
@@ -1213,7 +1216,7 @@ spec:
                 type: string
               clusterID:
                 description: |-
-                  ClusterID uniquely identifies the Polars cluster in a multi-tenant
+                  ClusterID uniquely identifies the cluster in a multi-tenant
                   environment. Defaults to "<namespace>/<name>".
                 type: string
               hostMetrics:
@@ -1249,17 +1252,20 @@ spec:
                   x-kubernetes-map-type: atomic
                 type: array
               license:
-                description: License selects how the cluster's Polars license is provided.
+                description: License selects how the cluster's Polars Nanook license
+                  is provided.
                 properties:
                   cloud:
-                    description: Cloud licenses is only used by Polars Cloud internally
+                    description: Cloud licenses is only used by managed Polars Nanook
+                      internally
                     type: object
                   onPrem:
-                    description: OnPrem licenses the cluster with Polars workspace
-                      client credentials.
+                    description: |-
+                      OnPrem licenses the cluster with Polars Nanook workspace client
+                      credentials.
                     properties:
                       clientID:
-                        description: ClientID of the Polars workspace.
+                        description: ClientID of the Polars Nanook workspace.
                         properties:
                           value:
                             description: Value is the literal value.
@@ -1403,7 +1409,7 @@ spec:
                           rule: '[has(self.value),has(self.valueFrom)].filter(x,x==true).size()
                             == 1'
                       clientSecret:
-                        description: ClientSecret of the Polars workspace.
+                        description: ClientSecret of the Polars Nanook workspace.
                         properties:
                           value:
                             description: Value is the literal value.
@@ -1559,7 +1565,7 @@ spec:
                         - claimName
                         type: object
                       workspaceID:
-                        description: WorkspaceID of the Polars workspace.
+                        description: WorkspaceID of the Polars Nanook workspace.
                         properties:
                           value:
                             description: Value is the literal value.
@@ -1790,17 +1796,17 @@ spec:
               runtime:
                 description: |-
                   Runtime composes the scheduler/worker containers from the Polars
-                  distribution and a Python base image. When nil, the pod templates must
-                  bring their own image.
+                  Nanook Compute image and a Python base image. When nil, the pod templates
+                  must bring their own image.
                 properties:
                   composed:
                     description: |-
                       Composed builds the scheduler and worker containers from the Polars
-                      distribution image and a Python base image.
+                      Nanook Compute image and a Python base image.
                     properties:
                       dist:
                         description: |-
-                          Dist is the Polars distribution image. Repository defaults to
+                          Dist is the Polars Nanook Compute image. Repository defaults to
                           "polarsinc/polars-nanook-compute" and tag defaults to spec.version.
                         properties:
                           pullPolicy:
@@ -1821,12 +1827,12 @@ spec:
                         type: object
                       imageVolume:
                         description: |-
-                          ImageVolume mounts the distribution image instead of copying it into an
-                          emptyDir with an init container.
+                          ImageVolume mounts the Polars Nanook Compute image instead of copying it
+                          into an emptyDir with an init container.
                         properties:
                           enabled:
                             description: |-
-                              Enabled mounts the distribution image read-only as an OCI image volume
+                              Enabled mounts the image read-only as an OCI image volume
                               instead of copying it into an emptyDir with an init container, which
                               removes the copy and its writeback from pod startup. Only enable it
                               where the cluster supports image volumes: Kubernetes 1.33 or later with
@@ -1848,8 +1854,8 @@ spec:
                         type: string
                       runtime:
                         description: |-
-                          Runtime is the Python base image the distribution runs on. Defaults to
-                          "python:3.13.9-slim-bookworm".
+                          Runtime is the Python base image that Polars Nanook Compute runs on.
+                          Defaults to "python:3.13.9-slim-bookworm".
                         properties:
                           pullPolicy:
                             description: |-
@@ -10459,7 +10465,7 @@ spec:
                       as. Defaults to the namespace's default ServiceAccount when unset.
                       With autoscaling it instead defaults to "<cluster>-scheduler", created
                       by the operator, and the operator binds the scheduler's ServiceAccount
-                      to a Role that lets it read and update this PolarsCluster.
+                      to a Role that lets it read and update this PolarsNanookCluster.
                     properties:
                       create:
                         description: |-
@@ -11137,7 +11143,7 @@ spec:
               version:
                 default: 0.7.1
                 description: |-
-                  Version is the Polars on-premises release to run, as a semantic
+                  Version is the Polars Nanook Compute release to run, as a semantic
                   version. The operator enforces its minimum supported release at
                   reconcile time. Version is used as the composed runtime's dist tag
                   unless runtime.composed.dist.tag overrides it; use that override for
@@ -11179,8 +11185,9 @@ spec:
                       MinReplicas enables autoscaling: the scheduler resizes the pool
                       between minReplicas and maxReplicas to match the worker demand of
                       running queries. Requires workersPerQuery.default and Polars
-                      on-premises 0.8.4 or later. The scheduler updates this PolarsCluster
-                      through its ServiceAccount token, which must stay mounted.
+                      Nanook Compute 0.12.0 or later. The scheduler updates this
+                      PolarsNanookCluster through its ServiceAccount token, which must stay
+                      mounted.
                     format: int32
                     minimum: 0
                     type: integer
@@ -11217,7 +11224,7 @@ spec:
                           MB, so the worker reports an out-of-memory error instead of the kernel
                           killing the whole pod. Defaults to about 95% of the container memory
                           limit, or of the node allocatable memory without a limit. Requires
-                          Polars on-premises 0.9.0 or later. Sets POLARS_OOMKILL_THRESHOLD_MB.
+                          Polars Nanook Compute 0.9.0 or later. Sets POLARS_OOMKILL_THRESHOLD_MB.
                         format: int64
                         minimum: 1
                         type: integer
@@ -20598,11 +20605,11 @@ spec:
               rule: 'has(self.workersPerQuery) ? has(oldSelf.workersPerQuery) && self.workersPerQuery
                 == oldSelf.workersPerQuery : !(has(oldSelf.workersPerQuery))'
           status:
-            description: status defines the observed state of PolarsCluster
+            description: status defines the observed state of PolarsNanookCluster
             properties:
               conditions:
                 description: |-
-                  conditions represent the current state of the PolarsCluster resource.
+                  conditions represent the current state of the PolarsNanookCluster resource.
                   Each condition has a unique type and reflects the status of a specific aspect of the resource.
 
                   Standard condition types include:

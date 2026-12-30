@@ -33,14 +33,14 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 	"github.com/polars-inc/polars-k8s-operator/internal/telemetry"
 )
 
 const (
-	clusterLabel      = "compute.pola.rs/cluster"
-	componentLabel    = "compute.pola.rs/component"
-	templateHashLabel = "compute.pola.rs/template-hash"
+	clusterLabel      = "nanook.polars.io/cluster"
+	componentLabel    = "nanook.polars.io/component"
+	templateHashLabel = "nanook.polars.io/template-hash"
 
 	componentScheduler = "scheduler"
 	componentWorker    = "worker"
@@ -73,8 +73,8 @@ const (
 	observatoryRESTPort = 3001
 )
 
-// PolarsClusterReconciler reconciles a PolarsCluster object
-type PolarsClusterReconciler struct {
+// PolarsNanookClusterReconciler reconciles a PolarsNanookCluster object
+type PolarsNanookClusterReconciler struct {
 	client.Client
 	// APIReader reads from the API server, past the cache that Client uses.
 	APIReader client.Reader
@@ -89,9 +89,9 @@ type PolarsClusterReconciler struct {
 	routesSynced func() bool
 }
 
-// +kubebuilder:rbac:groups=compute.pola.rs,resources=polarsclusters,verbs=get;list;watch;create;update;patch;delete;scale-only
-// +kubebuilder:rbac:groups=compute.pola.rs,resources=polarsclusters/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=compute.pola.rs,resources=polarsclusters/finalizers,verbs=update
+// +kubebuilder:rbac:groups=nanook.polars.io,resources=polarsnanookclusters,verbs=get;list;watch;create;update;patch;delete;scale-only
+// +kubebuilder:rbac:groups=nanook.polars.io,resources=polarsnanookclusters/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=nanook.polars.io,resources=polarsnanookclusters/finalizers,verbs=update
 // +kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch;create;delete
 // +kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=serviceaccounts,verbs=get;list;watch;create;update;patch;delete
@@ -103,16 +103,16 @@ type PolarsClusterReconciler struct {
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
 // move the current state of the cluster closer to the desired state.
 // TODO(user): Modify the Reconcile function to compare the state specified by
-// the PolarsCluster object against the actual cluster state, and then
+// the PolarsNanookCluster object against the actual cluster state, and then
 // perform operations to make the cluster state reflect the state specified by
 // the user.
 //
 // For more details, check Reconcile and its Result here:
 // - https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.24.1/pkg/reconcile
-func (r *PolarsClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+func (r *PolarsNanookClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	_ = logf.FromContext(ctx)
 
-	cluster := &computev1.PolarsCluster{}
+	cluster := &nanookv1.PolarsNanookCluster{}
 	if err := r.Get(ctx, req.NamespacedName, cluster); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
@@ -128,7 +128,7 @@ func (r *PolarsClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 	}
 	if cluster.Status.OperatorVersion != telemetry.Version() {
 		return r.recordSpecError(ctx, cluster, conditionReady, specErrorf("OperatorVersionMismatch",
-			"created by operator version %q, but this is %q; delete the PolarsCluster and create it again",
+			"created by operator version %q, but this is %q; delete the PolarsNanookCluster and create it again",
 			cluster.Status.OperatorVersion, telemetry.Version()))
 	}
 
@@ -138,7 +138,7 @@ func (r *PolarsClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		return r.recordSpecError(ctx, cluster, conditionReady, specErrorf("InvalidVersion", "%s", err.Error()))
 	}
 
-	if err := r.reconcilePolarsClusterServiceAccounts(ctx, cluster); err != nil {
+	if err := r.reconcilePolarsNanookClusterServiceAccounts(ctx, cluster); err != nil {
 		var se *specError
 		if errors.As(err, &se) {
 			return r.recordSpecError(ctx, cluster, conditionReady, se)
@@ -146,7 +146,7 @@ func (r *PolarsClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 		return ctrl.Result{}, err
 	}
 
-	// Before the scheduler, whose autoscaler reads the PolarsCluster on startup.
+	// Before the scheduler, whose autoscaler reads the PolarsNanookCluster on startup.
 	if err := r.reconcileScalingRBAC(ctx, cluster); err != nil {
 		var se *specError
 		if errors.As(err, &se) {
@@ -221,7 +221,7 @@ func (r *PolarsClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 
 	switch nowReady := meta.IsStatusConditionTrue(cluster.Status.Conditions, conditionReady); {
 	case !wasReady && nowReady:
-		r.Recorder.Eventf(cluster, nil, corev1.EventTypeNormal, "Reconciled", actionReconcile, "PolarsCluster is Ready")
+		r.Recorder.Eventf(cluster, nil, corev1.EventTypeNormal, "Reconciled", actionReconcile, "PolarsNanookCluster is Ready")
 	case wasReady && !nowReady:
 		r.Recorder.Eventf(cluster, nil, corev1.EventTypeWarning, "NotReady", actionReconcile, "%s", readyMessage)
 	}
@@ -235,7 +235,7 @@ func (r *PolarsClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reques
 // where fixing it triggers no reconcile: a conflict is retried every
 // retryInterval, and a denial (a missing ServiceAccount, a quota, a webhook) is
 // returned for requeue-with-backoff.
-func (r *PolarsClusterReconciler) recordSpecError(ctx context.Context, cluster *computev1.PolarsCluster, condType string, se *specError) (ctrl.Result, error) {
+func (r *PolarsNanookClusterReconciler) recordSpecError(ctx context.Context, cluster *nanookv1.PolarsNanookCluster, condType string, se *specError) (ctrl.Result, error) {
 	meta.SetStatusCondition(&cluster.Status.Conditions, v1.Condition{
 		Type:               condType,
 		Status:             v1.ConditionFalse,
@@ -271,7 +271,7 @@ func (r *PolarsClusterReconciler) recordSpecError(ctx context.Context, cluster *
 // cluster, with reason "Reconciled" when ready. notReadyReason and
 // notReadyMessage are dropped when ready, so a condition never carries a
 // stale explanation from a prior NotReady state.
-func setReadyCondition(cluster *computev1.PolarsCluster, condType string, ready bool, notReadyReason, notReadyMessage string) {
+func setReadyCondition(cluster *nanookv1.PolarsNanookCluster, condType string, ready bool, notReadyReason, notReadyMessage string) {
 	status := v1.ConditionFalse
 	reason := notReadyReason
 	message := notReadyMessage
@@ -306,10 +306,10 @@ func podTemplateHash(pod *corev1.Pod) (string, error) {
 // currently Ready plus a message explaining why when it's not, and whether it
 // just created the pod. Like a StatefulSet, it never creates a replacement
 // before the old pod is gone, even if the pod's node died.
-func (r *PolarsClusterReconciler) reconcileScheduler(ctx context.Context, cluster *computev1.PolarsCluster) (computev1.SchedulerStatus, string, bool, error) {
+func (r *PolarsNanookClusterReconciler) reconcileScheduler(ctx context.Context, cluster *nanookv1.PolarsNanookCluster) (nanookv1.SchedulerStatus, string, bool, error) {
 	pod, err := BuildSchedulerPodTemplate(cluster)
 	if err != nil {
-		return computev1.SchedulerStatus{}, "", false, err
+		return nanookv1.SchedulerStatus{}, "", false, err
 	}
 
 	var existing corev1.Pod
@@ -317,19 +317,19 @@ func (r *PolarsClusterReconciler) reconcileScheduler(ctx context.Context, cluste
 	if apierrors.IsNotFound(err) {
 		err = r.createScheduler(ctx, cluster, &pod)
 		if err == nil {
-			return computev1.SchedulerStatus{Ready: false}, "scheduler pod was just created", true, nil
+			return nanookv1.SchedulerStatus{Ready: false}, "scheduler pod was just created", true, nil
 		}
 		if !apierrors.IsAlreadyExists(err) {
-			return computev1.SchedulerStatus{}, "", false, err
+			return nanookv1.SchedulerStatus{}, "", false, err
 		}
 		// The cache lags behind, or leaves the pod out for lack of our label.
 		err = r.APIReader.Get(ctx, client.ObjectKeyFromObject(&pod), &existing)
 	}
 	if err != nil {
-		return computev1.SchedulerStatus{}, "", false, err
+		return nanookv1.SchedulerStatus{}, "", false, err
 	}
 	if !v1.IsControlledBy(&existing, cluster) {
-		return computev1.SchedulerStatus{}, "", false, schedulerPodConflict(cluster, &existing)
+		return nanookv1.SchedulerStatus{}, "", false, schedulerPodConflict(cluster, &existing)
 	}
 
 	// The kubelet never restarts a stopped pod, and its fixed name means it
@@ -337,25 +337,25 @@ func (r *PolarsClusterReconciler) reconcileScheduler(ctx context.Context, cluste
 	if existing.DeletionTimestamp.IsZero() && podIsStopped(&existing) {
 		reason := fmt.Sprintf("%s: %s", existing.Status.Phase, podNotReadyMessage(&existing))
 		if err := r.Delete(ctx, &existing); err != nil && !apierrors.IsNotFound(err) {
-			return computev1.SchedulerStatus{}, "", false, err
+			return nanookv1.SchedulerStatus{}, "", false, err
 		}
 		r.Recorder.Eventf(cluster, nil, corev1.EventTypeWarning, "SchedulerPodRecreating", actionDeletePod, "Deleted stopped scheduler pod %s (%s)", existing.Name, reason)
-		return computev1.SchedulerStatus{Ready: false}, "scheduler pod is being recreated after it stopped (" + reason + ")", false, nil
+		return nanookv1.SchedulerStatus{Ready: false}, "scheduler pod is being recreated after it stopped (" + reason + ")", false, nil
 	}
 
 	if !existing.DeletionTimestamp.IsZero() {
-		return computev1.SchedulerStatus{Ready: false}, "scheduler pod is terminating", false, nil
+		return nanookv1.SchedulerStatus{Ready: false}, "scheduler pod is terminating", false, nil
 	}
 	if podIsReady(&existing) {
-		return computev1.SchedulerStatus{Ready: true}, "", false, nil
+		return nanookv1.SchedulerStatus{Ready: true}, "", false, nil
 	}
-	return computev1.SchedulerStatus{Ready: false}, podNotReadyMessage(&existing), false, nil
+	return nanookv1.SchedulerStatus{Ready: false}, podNotReadyMessage(&existing), false, nil
 }
 
 // createScheduler creates the scheduler pod, unless pods of an earlier cluster
 // with this name still run. Both clusters share the Services' selectors and by
 // default the cluster ID, so those pods would join this cluster.
-func (r *PolarsClusterReconciler) createScheduler(ctx context.Context, cluster *computev1.PolarsCluster, pod *corev1.Pod) error {
+func (r *PolarsNanookClusterReconciler) createScheduler(ctx context.Context, cluster *nanookv1.PolarsNanookCluster, pod *corev1.Pod) error {
 	var pods corev1.PodList
 	if err := r.List(ctx, &pods, client.MatchingLabels{clusterLabel: cluster.Name}, client.InNamespace(cluster.Namespace)); err != nil {
 		return err
@@ -379,14 +379,14 @@ func (r *PolarsClusterReconciler) createScheduler(ctx context.Context, cluster *
 
 // schedulerPodConflict reports a pod that keeps the scheduler from being
 // created and that isn't this cluster's to delete.
-func schedulerPodConflict(cluster *computev1.PolarsCluster, pod *corev1.Pod) *specError {
+func schedulerPodConflict(cluster *nanookv1.PolarsNanookCluster, pod *corev1.Pod) *specError {
 	const reason = "SchedulerPodConflict"
 	owner := v1.GetControllerOf(pod)
 	switch {
 	case owner == nil:
 		return specErrorf(reason, "Pod %s is %w; delete it to continue", pod.Name, errUnowned)
-	case owner.Kind == "PolarsCluster" && owner.APIVersion == computev1.GroupVersion.String() && owner.Name == cluster.Name:
-		return specErrorf(reason, "Pod %s is %w: waiting for the deleted PolarsCluster with the same name to be cleaned up", pod.Name, errUnowned)
+	case owner.Kind == "PolarsNanookCluster" && owner.APIVersion == nanookv1.GroupVersion.String() && owner.Name == cluster.Name:
+		return specErrorf(reason, "Pod %s is %w: waiting for the deleted PolarsNanookCluster with the same name to be cleaned up", pod.Name, errUnowned)
 	}
 	return specErrorf(reason, "Pod %s is %w: %s %s", pod.Name, errConflict, owner.Kind, owner.Name)
 }
@@ -395,27 +395,27 @@ func schedulerPodConflict(cluster *computev1.PolarsCluster, pod *corev1.Pod) *sp
 // match its desired replica count, recreating pods whose computed template
 // changed, and returns the resulting observed status plus a message
 // explaining why the pool isn't fully ready when it isn't.
-func (r *PolarsClusterReconciler) reconcileWorkerPool(ctx context.Context, cluster *computev1.PolarsCluster, isNew bool) (computev1.WorkerPoolStatus, string, error) {
+func (r *PolarsNanookClusterReconciler) reconcileWorkerPool(ctx context.Context, cluster *nanookv1.PolarsNanookCluster, isNew bool) (nanookv1.WorkerPoolStatus, string, error) {
 	log := logf.FromContext(ctx)
 	wp := &cluster.Spec.WorkerPool
 
 	podTemplate, err := BuildWorkerPodTemplate(cluster)
 	if err != nil {
-		return computev1.WorkerPoolStatus{}, "", err
+		return nanookv1.WorkerPoolStatus{}, "", err
 	}
 	hash, err := podTemplateHash(&podTemplate)
 	if err != nil {
-		return computev1.WorkerPoolStatus{}, "", err
+		return nanookv1.WorkerPoolStatus{}, "", err
 	}
 	podTemplate.Labels[templateHashLabel] = hash
 
 	if err := controllerutil.SetControllerReference(cluster, &podTemplate, r.Scheme); err != nil {
-		return computev1.WorkerPoolStatus{}, "", err
+		return nanookv1.WorkerPoolStatus{}, "", err
 	}
 
 	pods, err := r.workerPods(ctx, r.Client, cluster)
 	if err != nil {
-		return computev1.WorkerPoolStatus{}, "", err
+		return nanookv1.WorkerPoolStatus{}, "", err
 	}
 	// we may temporarily have more pods than allowed due to not waiting for the grace period
 	activeManagedPods, outdatedPods := splitWorkers(pods, hash)
@@ -424,14 +424,14 @@ func (r *PolarsClusterReconciler) reconcileWorkerPool(ctx context.Context, clust
 		// and acting on that would repeat them. A new cluster has neither, and
 		// this read can take 100ms on a busy API server.
 		if pods, err = r.workerPods(ctx, r.APIReader, cluster); err != nil {
-			return computev1.WorkerPoolStatus{}, "", err
+			return nanookv1.WorkerPoolStatus{}, "", err
 		}
 		activeManagedPods, outdatedPods = splitWorkers(pods, hash)
 	}
 	for i := range outdatedPods {
 		pod := &outdatedPods[i]
 		if err := r.Delete(ctx, pod); err != nil && !apierrors.IsNotFound(err) {
-			return computev1.WorkerPoolStatus{}, "", err
+			return nanookv1.WorkerPoolStatus{}, "", err
 		}
 		r.Recorder.Eventf(cluster, nil, corev1.EventTypeNormal, "WorkerPodRecreating", actionDeletePod, "Deleted worker pod %s for a template change", pod.Name)
 	}
@@ -461,7 +461,7 @@ func (r *PolarsClusterReconciler) reconcileWorkerPool(ctx context.Context, clust
 			for _, se := range setAside {
 				log.Error(se, "Could not create worker Pod", "cluster", cluster.Name)
 			}
-			return computev1.WorkerPoolStatus{}, "", err
+			return nanookv1.WorkerPoolStatus{}, "", err
 		}
 	} else if lackingPodCount < 0 {
 		var numPodsToDelete = -lackingPodCount
@@ -481,7 +481,7 @@ func (r *PolarsClusterReconciler) reconcileWorkerPool(ctx context.Context, clust
 					continue
 				}
 
-				return computev1.WorkerPoolStatus{}, "", err
+				return nanookv1.WorkerPoolStatus{}, "", err
 			}
 			r.Recorder.Eventf(cluster, nil, corev1.EventTypeNormal, "WorkerPodDeleted", actionDeletePod, "Deleted worker pod %s", pod.Name)
 		}
@@ -505,7 +505,7 @@ func (r *PolarsClusterReconciler) reconcileWorkerPool(ctx context.Context, clust
 		}
 	}
 
-	status := computev1.WorkerPoolStatus{
+	status := nanookv1.WorkerPoolStatus{
 		Replicas:      int32(len(activeManagedPods)),
 		ReadyReplicas: readyReplicas,
 		Selector:      fmt.Sprintf("%s=%s,%s=%s", clusterLabel, cluster.Name, componentLabel, componentWorker),
@@ -524,7 +524,7 @@ func (r *PolarsClusterReconciler) reconcileWorkerPool(ctx context.Context, clust
 
 // workerPods lists the worker pods that cluster controls. Pods of an earlier
 // cluster with the same name carry the same labels.
-func (r *PolarsClusterReconciler) workerPods(ctx context.Context, reader client.Reader, cluster *computev1.PolarsCluster) ([]corev1.Pod, error) {
+func (r *PolarsNanookClusterReconciler) workerPods(ctx context.Context, reader client.Reader, cluster *nanookv1.PolarsNanookCluster) ([]corev1.Pod, error) {
 	var pods corev1.PodList
 	if err := reader.List(ctx, &pods,
 		client.MatchingLabels{clusterLabel: cluster.Name, componentLabel: componentWorker},
@@ -555,12 +555,12 @@ func splitWorkers(pods []corev1.Pod, hash string) (active, outdated []corev1.Pod
 
 // reconcileServices creates or updates the scheduler, internal, and
 // observatory Services.
-func (r *PolarsClusterReconciler) reconcileServices(ctx context.Context, cluster *computev1.PolarsCluster) error {
+func (r *PolarsNanookClusterReconciler) reconcileServices(ctx context.Context, cluster *nanookv1.PolarsNanookCluster) error {
 	services := schedulerServices(cluster)
 
 	desired := []struct {
 		name   string
-		config *computev1.ServiceConfig
+		config *nanookv1.ServiceConfig
 		ports  []*corev1ac.ServicePortApplyConfiguration
 	}{
 		{
@@ -604,8 +604,8 @@ func (r *PolarsClusterReconciler) reconcileServices(ctx context.Context, cluster
 	return err
 }
 
-func (r *PolarsClusterReconciler) reconcileService(ctx context.Context, cluster *computev1.PolarsCluster, name string, config *computev1.ServiceConfig, ports []*corev1ac.ServicePortApplyConfiguration, selector map[string]string) error {
-	cfg := ptr.Deref(config, computev1.ServiceConfig{})
+func (r *PolarsNanookClusterReconciler) reconcileService(ctx context.Context, cluster *nanookv1.PolarsNanookCluster, name string, config *nanookv1.ServiceConfig, ports []*corev1ac.ServicePortApplyConfiguration, selector map[string]string) error {
+	cfg := ptr.Deref(config, nanookv1.ServiceConfig{})
 	spec := corev1ac.ServiceSpec().
 		WithType(corev1.ServiceTypeClusterIP).
 		WithPorts(ports...).
@@ -630,7 +630,7 @@ func (r *PolarsClusterReconciler) reconcileService(ctx context.Context, cluster 
 // ones dropped from ac are removed. It reads obj into place first and refuses
 // to take over one another controller owns. Errors carry the reasons
 // <reasonPrefix>Conflict and <reasonPrefix>Rejected.
-func (r *PolarsClusterReconciler) applyOwned(ctx context.Context, cluster *computev1.PolarsCluster, obj client.Object, ac runtime.ApplyConfiguration, reasonPrefix string) error {
+func (r *PolarsNanookClusterReconciler) applyOwned(ctx context.Context, cluster *nanookv1.PolarsNanookCluster, obj client.Object, ac runtime.ApplyConfiguration, reasonPrefix string) error {
 	if err := r.Get(ctx, client.ObjectKeyFromObject(obj), obj); client.IgnoreNotFound(err) != nil {
 		return err
 	}
@@ -644,10 +644,10 @@ func (r *PolarsClusterReconciler) applyOwned(ctx context.Context, cluster *compu
 	return classifyAPIError(reasonPrefix+"Rejected", r.Apply(ctx, ac, fieldOwner, client.ForceOwnership))
 }
 
-func controllerRef(cluster *computev1.PolarsCluster) *metav1ac.OwnerReferenceApplyConfiguration {
+func controllerRef(cluster *nanookv1.PolarsNanookCluster) *metav1ac.OwnerReferenceApplyConfiguration {
 	return metav1ac.OwnerReference().
-		WithAPIVersion(computev1.GroupVersion.String()).
-		WithKind("PolarsCluster").
+		WithAPIVersion(nanookv1.GroupVersion.String()).
+		WithKind("PolarsNanookCluster").
 		WithName(cluster.Name).
 		WithUID(cluster.UID).
 		WithController(true).
@@ -658,20 +658,20 @@ func servicePort(name string, port int32) *corev1ac.ServicePortApplyConfiguratio
 	return corev1ac.ServicePort().WithName(name).WithPort(port).WithProtocol(corev1.ProtocolTCP)
 }
 
-func schedulerServices(cluster *computev1.PolarsCluster) computev1.SchedulerServicesSpec {
+func schedulerServices(cluster *nanookv1.PolarsNanookCluster) nanookv1.SchedulerServicesSpec {
 	if cluster.Spec.Scheduler != nil && cluster.Spec.Scheduler.Services != nil {
 		return *cluster.Spec.Scheduler.Services
 	}
-	return computev1.SchedulerServicesSpec{}
+	return nanookv1.SchedulerServicesSpec{}
 }
 
-func schedulerObjectLabels(cluster *computev1.PolarsCluster) map[string]string {
+func schedulerObjectLabels(cluster *nanookv1.PolarsNanookCluster) map[string]string {
 	labels := standardLabels(cluster, componentScheduler)
 	labels[clusterLabel] = cluster.Name
 	return labels
 }
 
-func serviceConfig(config *computev1.ExposedServiceConfig) *computev1.ServiceConfig {
+func serviceConfig(config *nanookv1.ExposedServiceConfig) *nanookv1.ServiceConfig {
 	if config == nil {
 		return nil
 	}
@@ -764,7 +764,7 @@ func reasonMessage(reason, message string) string {
 
 // schedulerPodName is stable (no GenerateName): the scheduler is a singleton
 // and reconcileScheduler Gets it by name.
-func schedulerPodName(cluster *computev1.PolarsCluster) string {
+func schedulerPodName(cluster *nanookv1.PolarsNanookCluster) string {
 	return fmt.Sprintf("%s-scheduler", cluster.Name)
 }
 
@@ -778,20 +778,20 @@ func CacheByObject() map[client.Object]cache.ByObject {
 }
 
 // SetupWithManager sets up the controller with the Manager.
-func (r *PolarsClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
+func (r *PolarsNanookClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	ctrlr, err := ctrl.NewControllerManagedBy(mgr).
 		// Our own status updates would otherwise trigger the next reconcile.
-		For(&computev1.PolarsCluster{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&nanookv1.PolarsNanookCluster{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Owns(&corev1.Pod{}).
 		Owns(&corev1.Service{}).
 		Owns(&corev1.ServiceAccount{}).
 		Owns(&rbacv1.Role{}).
 		Owns(&rbacv1.RoleBinding{}).
-		Named("polarscluster").
+		Named("polarsnanookcluster").
 		WithOptions(controller.Options{
 			RateLimiter: workqueue.NewTypedItemExponentialFailureRateLimiter[ctrl.Request](5*time.Millisecond, retryInterval),
 		}).
-		Build(telemetry.TraceReconciler("PolarsCluster", r))
+		Build(telemetry.TraceReconciler("PolarsNanookCluster", r))
 	if err != nil {
 		return err
 	}

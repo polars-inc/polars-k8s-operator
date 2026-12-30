@@ -6,7 +6,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 )
 
 // envBuilder accumulates corev1.EnvVar entries under a "__"-joined name, so
@@ -64,7 +64,7 @@ func (b *envBuilder) FieldRef(name, fieldPath string) {
 	b.From(name, &corev1.EnvVarSource{FieldRef: &corev1.ObjectFieldSelector{FieldPath: fieldPath}})
 }
 
-func (b *envBuilder) ValueOrSource(name string, vs computev1.ValueOrSource) {
+func (b *envBuilder) ValueOrSource(name string, vs nanookv1.ValueOrSource) {
 	if vs.ValueFrom != nil {
 		b.From(name, vs.ValueFrom)
 		return

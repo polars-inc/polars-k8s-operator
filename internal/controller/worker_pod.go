@@ -8,7 +8,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 )
 
 const (
@@ -24,7 +24,7 @@ const (
 // strategic-merged onto the computed pod, so whatever it sets overrides the
 // operator's. The template is optional when a runtime is configured. Callers
 // set the owner reference before creating.
-func BuildWorkerPodTemplate(cluster *computev1.PolarsCluster) (corev1.Pod, error) {
+func BuildWorkerPodTemplate(cluster *nanookv1.PolarsNanookCluster) (corev1.Pod, error) {
 	var base corev1.PodTemplateSpec
 	if cluster.Spec.WorkerPool.PodTemplate != nil {
 		base = *cluster.Spec.WorkerPool.PodTemplate
@@ -61,7 +61,7 @@ func BuildWorkerPodTemplate(cluster *computev1.PolarsCluster) (corev1.Pod, error
 }
 
 // computedWorkerPodSpec builds the merge patch derived from the cluster spec.
-func computedWorkerPodSpec(cluster *computev1.PolarsCluster, containerName string, baseContainer corev1.Container, injectProbe bool) corev1.PodSpec {
+func computedWorkerPodSpec(cluster *nanookv1.PolarsNanookCluster, containerName string, baseContainer corev1.Container, injectProbe bool) corev1.PodSpec {
 	spec := cluster.Spec
 	wp := spec.WorkerPool
 	internalHostname := schedulerInternalServiceName(cluster)
@@ -170,7 +170,7 @@ func computedWorkerPodSpec(cluster *computev1.PolarsCluster, containerName strin
 	}
 }
 
-func workerHeartBeatInterval(wp computev1.WorkerPoolDeclaration) string {
+func workerHeartBeatInterval(wp nanookv1.WorkerPoolDeclaration) string {
 	if wp.HeartBeatInterval != nil {
 		return wp.HeartBeatInterval.Duration.String()
 	}
@@ -182,9 +182,9 @@ func workerHeartBeatInterval(wp computev1.WorkerPoolDeclaration) string {
 // names in userEnv (the pod template's env): the merge would otherwise
 // replace the user's spill dir, and combine the user's value with the
 // default's valueFrom into an env var the API server rejects.
-func computedOutOfCoreEnv(b *envBuilder, outOfCore *computev1.OutOfCoreSpec, userEnv []corev1.EnvVar) {
+func computedOutOfCoreEnv(b *envBuilder, outOfCore *nanookv1.OutOfCoreSpec, userEnv []corev1.EnvVar) {
 	if outOfCore == nil {
-		outOfCore = &computev1.OutOfCoreSpec{}
+		outOfCore = &nanookv1.OutOfCoreSpec{}
 	}
 	userSets := func(name string) bool {
 		return slices.ContainsFunc(userEnv, func(e corev1.EnvVar) bool { return e.Name == name })
@@ -231,7 +231,7 @@ func computedOutOfCoreEnv(b *envBuilder, outOfCore *computev1.OutOfCoreSpec, use
 // worker-flight port is opened for every local case (default and explicit
 // path); the chart only opens it for its ephemeralVolumeClaim variant, a
 // distinction this CRD no longer has a field for.
-func computedShuffleDataConfig(b *envBuilder, cluster *computev1.PolarsCluster) ([]corev1.Volume, []corev1.VolumeMount, []corev1.ContainerPort) {
+func computedShuffleDataConfig(b *envBuilder, cluster *nanookv1.PolarsNanookCluster) ([]corev1.Volume, []corev1.VolumeMount, []corev1.ContainerPort) {
 	shuffleData := cluster.Spec.WorkerPool.ShuffleData
 
 	if shuffleData != nil {
@@ -278,7 +278,7 @@ func computedShuffleDataConfig(b *envBuilder, cluster *computev1.PolarsCluster) 
 
 // computedCheckpointDataEnv appends CheckpointDataSpec's env vars under b
 // (scoped to "...__checkpoint_location").
-func computedCheckpointDataEnv(b *envBuilder, cluster *computev1.PolarsCluster) {
+func computedCheckpointDataEnv(b *envBuilder, cluster *nanookv1.PolarsNanookCluster) {
 	checkpointSpec := cluster.Spec.Checkpoint
 	if checkpointSpec == nil {
 		return
@@ -307,7 +307,7 @@ func computedCheckpointDataEnv(b *envBuilder, cluster *computev1.PolarsCluster) 
 }
 
 // computedTemporaryDataVolume maps TemporaryDataSpec to the "temporary-data" volume.
-func computedTemporaryDataVolume(temporaryData *computev1.TemporaryDataSpec) corev1.Volume {
+func computedTemporaryDataVolume(temporaryData *nanookv1.TemporaryDataSpec) corev1.Volume {
 	if temporaryData != nil && temporaryData.EphemeralVolumeClaim != nil {
 		return ephemeralClaimVolume(temporaryDataVolumeName, temporaryData.EphemeralVolumeClaim)
 	}
@@ -319,7 +319,7 @@ func computedTemporaryDataVolume(temporaryData *computev1.TemporaryDataSpec) cor
 }
 
 // ephemeralClaimVolume builds a generic ephemeral volume.
-func ephemeralClaimVolume(name string, evc *computev1.EphemeralVolumeClaimSpec) corev1.Volume {
+func ephemeralClaimVolume(name string, evc *nanookv1.EphemeralVolumeClaimSpec) corev1.Volume {
 	return corev1.Volume{
 		Name: name,
 		VolumeSource: corev1.VolumeSource{

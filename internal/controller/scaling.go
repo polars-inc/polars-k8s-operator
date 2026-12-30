@@ -8,12 +8,12 @@ import (
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	rbacv1ac "k8s.io/client-go/applyconfigurations/rbac/v1"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 )
 
 // autoscalingEnabled reports whether the scheduler resizes the worker pool
 // itself, which setting workerPool.minReplicas opts into.
-func autoscalingEnabled(cluster *computev1.PolarsCluster) bool {
+func autoscalingEnabled(cluster *nanookv1.PolarsNanookCluster) bool {
 	return cluster.Spec.WorkerPool.MinReplicas != nil
 }
 
@@ -23,15 +23,15 @@ const scaleOnlyVerb = "scale-only"
 
 // scalingRBACName names the Role and RoleBinding that let the scheduler
 // resize its own worker pool.
-func scalingRBACName(cluster *computev1.PolarsCluster) string {
+func scalingRBACName(cluster *nanookv1.PolarsNanookCluster) string {
 	return fmt.Sprintf("%s-scheduler-scaling", cluster.Name)
 }
 
 // reconcileScalingRBAC lets the scheduler's ServiceAccount get, list, watch
-// and patch this PolarsCluster, as its autoscaler does. Every verb is limited
+// and patch this PolarsNanookCluster, as its autoscaler does. Every verb is limited
 // to the cluster's name, which works for list and watch because the autoscaler
 // watches with a metadata.name field selector.
-func (r *PolarsClusterReconciler) reconcileScalingRBAC(ctx context.Context, cluster *computev1.PolarsCluster) error {
+func (r *PolarsNanookClusterReconciler) reconcileScalingRBAC(ctx context.Context, cluster *nanookv1.PolarsNanookCluster) error {
 	if !autoscalingEnabled(cluster) {
 		return nil
 	}
@@ -45,8 +45,8 @@ func (r *PolarsClusterReconciler) reconcileScalingRBAC(ctx context.Context, clus
 		WithLabels(labels).
 		WithOwnerReferences(controllerRef(cluster)).
 		WithRules(rbacv1ac.PolicyRule().
-			WithAPIGroups(computev1.GroupVersion.Group).
-			WithResources("polarsclusters").
+			WithAPIGroups(nanookv1.GroupVersion.Group).
+			WithResources("polarsnanookclusters").
 			WithResourceNames(cluster.Name).
 			WithVerbs("get", "list", "watch", "patch", scaleOnlyVerb)),
 		"ScalingRBAC"); err != nil {

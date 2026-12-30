@@ -10,7 +10,7 @@ import (
 	utilversion "k8s.io/apimachinery/pkg/util/version"
 	"k8s.io/utils/ptr"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 )
 
 const (
@@ -30,12 +30,12 @@ const (
 	testPre090Version = "0.8.7"
 )
 
-func schedulerCluster(extra corev1.Container) *computev1.PolarsCluster {
+func schedulerCluster(extra corev1.Container) *nanookv1.PolarsNanookCluster {
 	extra.Name = testMainContainerName
-	return &computev1.PolarsCluster{
+	return &nanookv1.PolarsNanookCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: testClusterName, Namespace: testClusterNamespace},
-		Spec: computev1.PolarsClusterSpec{
-			Scheduler: &computev1.SchedulerSpec{
+		Spec: nanookv1.PolarsNanookClusterSpec{
+			Scheduler: &nanookv1.SchedulerSpec{
 				PodTemplate: &corev1.PodTemplateSpec{
 					Spec: corev1.PodSpec{
 						Containers: []corev1.Container{extra},
@@ -68,10 +68,10 @@ func TestBuildSchedulerPodTemplate_LicenseOnPrem(t *testing.T) {
 	g := NewWithT(t)
 
 	cluster := schedulerCluster(corev1.Container{})
-	cluster.Spec.License.OnPrem = &computev1.LicenseOnPremSpec{
-		ClientID:     computev1.ValueOrSource{ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{Key: testClientIDKey}}},
-		ClientSecret: computev1.ValueOrSource{Value: "literal-secret"},
-		WorkspaceID:  computev1.ValueOrSource{Value: "workspace-1"},
+	cluster.Spec.License.OnPrem = &nanookv1.LicenseOnPremSpec{
+		ClientID:     nanookv1.ValueOrSource{ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{Key: testClientIDKey}}},
+		ClientSecret: nanookv1.ValueOrSource{Value: "literal-secret"},
+		WorkspaceID:  nanookv1.ValueOrSource{Value: "workspace-1"},
 	}
 
 	result, err := BuildSchedulerPodTemplate(cluster)
@@ -136,9 +136,9 @@ func TestBuildSchedulerPodTemplate_PreservesUserFields(t *testing.T) {
 func TestBuildSchedulerPodTemplate_PreservesSidecarContainer(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := &computev1.PolarsCluster{
-		Spec: computev1.PolarsClusterSpec{
-			Scheduler: &computev1.SchedulerSpec{
+	cluster := &nanookv1.PolarsNanookCluster{
+		Spec: nanookv1.PolarsNanookClusterSpec{
+			Scheduler: &nanookv1.SchedulerSpec{
 				PodTemplate: &corev1.PodTemplateSpec{
 					Spec: corev1.PodSpec{
 						Containers: []corev1.Container{
@@ -175,8 +175,8 @@ func TestBuildSchedulerPodTemplate_AnonymousResultsS3Options(t *testing.T) {
 	g := NewWithT(t)
 
 	cluster := schedulerCluster(corev1.Container{})
-	cluster.Spec.AnonymousResults = &computev1.AnonymousResultsSpec{
-		S3: &computev1.AnonymousResultsS3Spec{
+	cluster.Spec.AnonymousResults = &nanookv1.AnonymousResultsSpec{
+		S3: &nanookv1.AnonymousResultsS3Spec{
 			Endpoint:        "s3://example-bucket/results",
 			PresignDuration: &metav1.Duration{Duration: 0},
 			Options: []corev1.EnvVar{
@@ -210,9 +210,9 @@ func TestBuildSchedulerPodTemplate_AnonymousResultsS3Options(t *testing.T) {
 func TestBuildSchedulerPodTemplate_NoContainers(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := &computev1.PolarsCluster{
-		Spec: computev1.PolarsClusterSpec{
-			Scheduler: &computev1.SchedulerSpec{
+	cluster := &nanookv1.PolarsNanookCluster{
+		Spec: nanookv1.PolarsNanookClusterSpec{
+			Scheduler: &nanookv1.SchedulerSpec{
 				PodTemplate: &corev1.PodTemplateSpec{
 					Spec: corev1.PodSpec{Containers: []corev1.Container{}},
 				},
@@ -227,12 +227,12 @@ func TestBuildSchedulerPodTemplate_NoContainers(t *testing.T) {
 func TestBuildSchedulerPodTemplate_ComposedRuntime(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := &computev1.PolarsCluster{
+	cluster := &nanookv1.PolarsNanookCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: testClusterName, Namespace: testClusterNamespace},
-		Spec: computev1.PolarsClusterSpec{
-			Runtime: &computev1.RuntimeSpec{
-				Composed: computev1.ComposedRuntimeSpec{
-					Dist:         &computev1.ImageSpec{Tag: testDistTag},
+		Spec: nanookv1.PolarsNanookClusterSpec{
+			Runtime: &nanookv1.RuntimeSpec{
+				Composed: nanookv1.ComposedRuntimeSpec{
+					Dist:         &nanookv1.ImageSpec{Tag: testDistTag},
 					Requirements: "some-package==1.0",
 				},
 			},
@@ -280,7 +280,7 @@ func TestBuildSchedulerPodTemplate_ComposedRuntime(t *testing.T) {
 func TestDefaultVersionIsSupported(t *testing.T) {
 	g := NewWithT(t)
 
-	v, err := utilversion.ParseSemantic(computev1.DefaultVersion)
+	v, err := utilversion.ParseSemantic(nanookv1.DefaultVersion)
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(v.LessThan(minSupportedVersion)).To(BeFalse(),
 		"the CRD default version must not be below the operator's supported minimum")
@@ -300,7 +300,7 @@ func TestClusterVersion(t *testing.T) {
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(v.String()).To(Equal(testDistTag))
 
-	cluster.Spec.Version = computev1.LatestVersion
+	cluster.Spec.Version = nanookv1.LatestVersion
 	v, err = clusterVersion(cluster)
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(v).To(BeNil(), "latest skips the minimum checks")
@@ -324,9 +324,9 @@ func TestClusterVersion_CloudLicenseMinimum(t *testing.T) {
 	g := NewWithT(t)
 
 	cluster := schedulerCluster(corev1.Container{})
-	cluster.Spec.License.Cloud = &computev1.LicenseCloudSpec{}
+	cluster.Spec.License.Cloud = &nanookv1.LicenseCloudSpec{}
 
-	cluster.Spec.Version = computev1.DefaultVersion
+	cluster.Spec.Version = nanookv1.DefaultVersion
 	_, err := clusterVersion(cluster)
 	g.Expect(err).To(HaveOccurred())
 	g.Expect(err.Error()).To(ContainSubstring("does not support the cloud license"))
@@ -338,7 +338,7 @@ func TestClusterVersion_CloudLicenseMinimum(t *testing.T) {
 	g.Expect(v.String()).To(Equal("0.8.0"))
 
 	cluster.Spec.License.Cloud = nil
-	cluster.Spec.Version = computev1.DefaultVersion
+	cluster.Spec.Version = nanookv1.DefaultVersion
 	_, err = clusterVersion(cluster)
 	g.Expect(err).NotTo(HaveOccurred(), "the floor only applies to the cloud license")
 }
@@ -347,7 +347,7 @@ func TestClusterVersion_OOMKillThresholdMinimum(t *testing.T) {
 	g := NewWithT(t)
 
 	cluster := schedulerCluster(corev1.Container{})
-	cluster.Spec.WorkerPool.OutOfCore = &computev1.OutOfCoreSpec{OOMKillThresholdMB: ptr.To[int64](30000)}
+	cluster.Spec.WorkerPool.OutOfCore = &nanookv1.OutOfCoreSpec{OOMKillThresholdMB: ptr.To[int64](30000)}
 
 	cluster.Spec.Version = testPre090Version
 	_, err := clusterVersion(cluster)
@@ -359,7 +359,7 @@ func TestClusterVersion_OOMKillThresholdMinimum(t *testing.T) {
 	_, err = clusterVersion(cluster)
 	g.Expect(err).NotTo(HaveOccurred())
 
-	cluster.Spec.WorkerPool.OutOfCore = &computev1.OutOfCoreSpec{DiskBudgetMB: ptr.To[int64](100000)}
+	cluster.Spec.WorkerPool.OutOfCore = &nanookv1.OutOfCoreSpec{DiskBudgetMB: ptr.To[int64](100000)}
 	cluster.Spec.Version = testPre090Version
 	_, err = clusterVersion(cluster)
 	g.Expect(err).NotTo(HaveOccurred(), "the other settings work on every supported release")
@@ -368,11 +368,11 @@ func TestClusterVersion_OOMKillThresholdMinimum(t *testing.T) {
 func TestBuildSchedulerPodTemplate_ComposedRuntimeVersionFallback(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := &computev1.PolarsCluster{
+	cluster := &nanookv1.PolarsNanookCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: testClusterName, Namespace: testClusterNamespace},
-		Spec: computev1.PolarsClusterSpec{
+		Spec: nanookv1.PolarsNanookClusterSpec{
 			Version: "0.8.0",
-			Runtime: &computev1.RuntimeSpec{Composed: computev1.ComposedRuntimeSpec{}},
+			Runtime: &nanookv1.RuntimeSpec{Composed: nanookv1.ComposedRuntimeSpec{}},
 		},
 	}
 
@@ -383,7 +383,7 @@ func TestBuildSchedulerPodTemplate_ComposedRuntimeVersionFallback(t *testing.T) 
 	g.Expect(result.Spec.InitContainers[0].Image).To(Equal("polarsinc/polars-nanook-compute:0.8.0"))
 	g.Expect(result.Labels["app.kubernetes.io/version"]).To(Equal("0.8.0"))
 
-	cluster.Spec.Runtime.Composed.Dist = &computev1.ImageSpec{Tag: testDistTag}
+	cluster.Spec.Runtime.Composed.Dist = &nanookv1.ImageSpec{Tag: testDistTag}
 	result, err = BuildSchedulerPodTemplate(cluster)
 	g.Expect(err).NotTo(HaveOccurred())
 
@@ -428,9 +428,9 @@ func TestBuildSchedulerPodTemplate_CheckpointEnabledByCheckpointData(t *testing.
 	_, ok := findEnv(result.Spec.Containers[0].Env, "NANOOK__scheduler__checkpoint__enabled")
 	g.Expect(ok).To(BeFalse())
 
-	cluster.Spec.Checkpoint = &computev1.CheckpointSpec{
-		Data: computev1.CheckpointDataSpec{
-			S3: &computev1.CheckpointS3Spec{Endpoint: "s3://checkpoints"},
+	cluster.Spec.Checkpoint = &nanookv1.CheckpointSpec{
+		Data: nanookv1.CheckpointDataSpec{
+			S3: &nanookv1.CheckpointS3Spec{Endpoint: "s3://checkpoints"},
 		},
 	}
 	result, err = BuildSchedulerPodTemplate(cluster)
@@ -463,8 +463,8 @@ func TestBuildSchedulerPodTemplate_ObservatoryVolume(t *testing.T) {
 		MountPath: observatoryDataMountPath,
 	}))
 
-	cluster.Spec.Observatory = &computev1.ObservatorySpec{
-		PersistentVolumeClaim: &computev1.PersistentVolumeClaimRef{ClaimName: "observatory-data-claim"},
+	cluster.Spec.Observatory = &nanookv1.ObservatorySpec{
+		PersistentVolumeClaim: &nanookv1.PersistentVolumeClaimRef{ClaimName: "observatory-data-claim"},
 	}
 	result, err = BuildSchedulerPodTemplate(cluster)
 	g.Expect(err).NotTo(HaveOccurred())
@@ -503,7 +503,7 @@ func TestBuildSchedulerPodTemplate_EnterpriseLicense(t *testing.T) {
 	g := NewWithT(t)
 
 	cluster := schedulerCluster(corev1.Container{})
-	cluster.Spec.License.OnPremEnterprise = &computev1.LicenseOnPremEnterpriseSpec{
+	cluster.Spec.License.OnPremEnterprise = &nanookv1.LicenseOnPremEnterpriseSpec{
 		SecretName:     "polars-license",
 		SecretProperty: "license-key",
 	}
@@ -554,7 +554,7 @@ func TestBuildSchedulerPodTemplate_Autoscaling(t *testing.T) {
 	cluster := schedulerCluster(corev1.Container{})
 	cluster.Spec.WorkerPool.Replicas = 4
 	cluster.Spec.WorkerPool.MinReplicas = ptr.To[int32](0)
-	cluster.Spec.WorkersPerQuery = &computev1.WorkersPerQuerySpec{Default: ptr.To[int32](2), Max: ptr.To[int32](8)}
+	cluster.Spec.WorkersPerQuery = &nanookv1.WorkersPerQuerySpec{Default: ptr.To[int32](2), Max: ptr.To[int32](8)}
 
 	result, err := BuildSchedulerPodTemplate(cluster)
 	g.Expect(err).NotTo(HaveOccurred())
@@ -589,11 +589,11 @@ func TestClusterVersion_AutoscalingMinimum(t *testing.T) {
 	cluster := schedulerCluster(corev1.Container{})
 	cluster.Spec.WorkerPool.MinReplicas = ptr.To[int32](0)
 
-	cluster.Spec.Version = "0.8.3"
+	cluster.Spec.Version = "0.11.4"
 	_, err := clusterVersion(cluster)
-	g.Expect(err).To(MatchError(ContainSubstring("does not support autoscaling: it requires at least 0.8.4")))
+	g.Expect(err).To(MatchError(ContainSubstring("does not support autoscaling: it requires at least 0.12.0")))
 
-	cluster.Spec.Version = "0.8.4"
+	cluster.Spec.Version = "0.12.0"
 	_, err = clusterVersion(cluster)
 	g.Expect(err).NotTo(HaveOccurred())
 }
@@ -607,7 +607,7 @@ func TestBuildSchedulerPodTemplate_HostMetricsDisabled(t *testing.T) {
 	_, ok := findEnv(result.Spec.Containers[0].Env, "NANOOK__monitoring__host_metrics__enabled")
 	g.Expect(ok).To(BeFalse())
 
-	cluster.Spec.HostMetrics = &computev1.HostMetricsSpec{Enabled: false}
+	cluster.Spec.HostMetrics = &nanookv1.HostMetricsSpec{Enabled: false}
 	result, err = BuildSchedulerPodTemplate(cluster)
 	g.Expect(err).NotTo(HaveOccurred())
 
@@ -622,7 +622,7 @@ func TestBuildSchedulerPodTemplate_ClusterModeKeyByVersion(t *testing.T) {
 	}{
 		{version: testPre090Version, want: "PC_CUBLET__observatory__cluster_mode", absent: "PC_CUBLET__cluster_mode"},
 		{version: "0.9.0", want: "PC_CUBLET__cluster_mode", absent: "PC_CUBLET__observatory__cluster_mode"},
-		{version: computev1.LatestVersion, want: "NANOOK__cluster_mode", absent: "NANOOK__observatory__cluster_mode"},
+		{version: nanookv1.LatestVersion, want: "NANOOK__cluster_mode", absent: "NANOOK__observatory__cluster_mode"},
 	} {
 		t.Run(tc.version, func(t *testing.T) {
 			g := NewWithT(t)
@@ -653,7 +653,7 @@ func TestBuildSchedulerPodTemplate_LogLevelDefault(t *testing.T) {
 	g.Expect(logLevel.Value).To(Equal("info"))
 
 	cluster := schedulerCluster(corev1.Container{})
-	warn := computev1.LogLevelWarn
+	warn := nanookv1.LogLevelWarn
 	cluster.Spec.LogLevel = &warn
 	result, err = BuildSchedulerPodTemplate(cluster)
 	g.Expect(err).NotTo(HaveOccurred())
@@ -669,12 +669,12 @@ func TestBuildSchedulerPodTemplate_ServiceAccountName(t *testing.T) {
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(result.Spec.ServiceAccountName).To(Equal(defaultServiceAccountName))
 
-	cluster.Spec.Scheduler.ServiceAccount = &computev1.ServiceAccountSpec{Create: true}
+	cluster.Spec.Scheduler.ServiceAccount = &nanookv1.ServiceAccountSpec{Create: true}
 	result, err = BuildSchedulerPodTemplate(cluster)
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(result.Spec.ServiceAccountName).To(Equal(testClusterName + "-scheduler"))
 
-	cluster.Spec.Scheduler.ServiceAccount = &computev1.ServiceAccountSpec{Name: testExistingServiceAccountName}
+	cluster.Spec.Scheduler.ServiceAccount = &nanookv1.ServiceAccountSpec{Name: testExistingServiceAccountName}
 	result, err = BuildSchedulerPodTemplate(cluster)
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(result.Spec.ServiceAccountName).To(Equal(testExistingServiceAccountName))

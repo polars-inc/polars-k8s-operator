@@ -1,7 +1,7 @@
 # Cluster-wide policy toggles: require queries to carry a username (deny
 # anonymous users), and turn off per-node host metrics collection.
-apiVersion: compute.pola.rs/v1
-kind: PolarsCluster
+apiVersion: nanook.polars.io/v1
+kind: PolarsNanookCluster
 metadata:
   name: polars-policies
 spec:

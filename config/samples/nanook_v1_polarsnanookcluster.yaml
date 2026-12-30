@@ -1,5 +1,5 @@
-apiVersion: compute.pola.rs/v1
-kind: PolarsCluster
+apiVersion: nanook.polars.io/v1
+kind: PolarsNanookCluster
 metadata:
   labels:
     app.kubernetes.io/name: polars-k8s-operator
@@ -9,7 +9,7 @@ spec:
   acceptEula: true
   license:
     onPremEnterprise:
-      # Create this Secret from your Polars on-premises enterprise license:
+      # Create this Secret from your On-Prem Enterprise license:
       #   kubectl create secret generic license --from-file=license.json=<path to license>
       secretName: license
       secretProperty: license.json

@@ -1,15 +1,15 @@
 # API Reference
 
 ## Packages
-- [compute.pola.rs/v1](#computepolarsv1)
+- [nanook.polars.io/v1](#nanookpolarsiov1)
 
 
-## compute.pola.rs/v1
+## nanook.polars.io/v1
 
 Package v1 contains API Schema definitions for the compute v1 API group.
 
 ### Resource Types
-- [PolarsCluster](#polarscluster)
+- [PolarsNanookCluster](#polarsnanookcluster)
 
 
 
@@ -78,7 +78,7 @@ _Validation:_
 - ExactlyOneOf: [s3 abs gcs sharedFilesystem]
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -169,7 +169,7 @@ CheckpointSpec configures checkpointing of queries.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -181,7 +181,7 @@ _Appears in:_
 
 
 
-ComposedRuntimeSpec composes the runtime from the Polars distribution image
+ComposedRuntimeSpec composes the runtime from the Polars Nanook Compute image
 (copied into an emptyDir by an init container) executed on a Python base
 image.
 
@@ -192,11 +192,11 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `dist` _[ImageSpec](#imagespec)_ | Dist is the Polars distribution image. Repository defaults to<br />"polarsinc/polars-nanook-compute" and tag defaults to spec.version. |  | Optional: \{\} <br /> |
-| `runtime` _[ImageSpec](#imagespec)_ | Runtime is the Python base image the distribution runs on. Defaults to<br />"python:3.13.9-slim-bookworm". |  | Optional: \{\} <br /> |
+| `dist` _[ImageSpec](#imagespec)_ | Dist is the Polars Nanook Compute image. Repository defaults to<br />"polarsinc/polars-nanook-compute" and tag defaults to spec.version. |  | Optional: \{\} <br /> |
+| `runtime` _[ImageSpec](#imagespec)_ | Runtime is the Python base image that Polars Nanook Compute runs on.<br />Defaults to "python:3.13.9-slim-bookworm". |  | Optional: \{\} <br /> |
 | `requirements` _string_ | Requirements is a requirements.txt to install additional Python<br />packages into the runtime. |  | Optional: \{\} <br /> |
 | `polarsExtras` _string_ | PolarsExtras are the Polars pip extras to install. Must include<br />"cloudpickle". Defaults to the full extras set. |  | Optional: \{\} <br /> |
-| `imageVolume` _[ImageVolumeSpec](#imagevolumespec)_ | ImageVolume mounts the distribution image instead of copying it into an<br />emptyDir with an init container. |  | Optional: \{\} <br /> |
+| `imageVolume` _[ImageVolumeSpec](#imagevolumespec)_ | ImageVolume mounts the Polars Nanook Compute image instead of copying it<br />into an emptyDir with an init container. |  | Optional: \{\} <br /> |
 
 
 #### EphemeralVolumeClaimSpec
@@ -277,7 +277,7 @@ dashboard.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -306,7 +306,7 @@ _Appears in:_
 
 
 
-ImageVolumeSpec controls how the distribution image reaches the runtime
+ImageVolumeSpec controls how the Polars Nanook Compute image reaches the runtime
 container.
 
 
@@ -316,15 +316,15 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `enabled` _boolean_ | Enabled mounts the distribution image read-only as an OCI image volume<br />instead of copying it into an emptyDir with an init container, which<br />removes the copy and its writeback from pod startup. Only enable it<br />where the cluster supports image volumes: Kubernetes 1.33 or later with<br />a container runtime that implements them (containerd 2.1 or later,<br />CRI-O 1.31 or later). Pods fail to start where it is unsupported. |  |  |
+| `enabled` _boolean_ | Enabled mounts the image read-only as an OCI image volume<br />instead of copying it into an emptyDir with an init container, which<br />removes the copy and its writeback from pod startup. Only enable it<br />where the cluster supports image volumes: Kubernetes 1.33 or later with<br />a container runtime that implements them (containerd 2.1 or later,<br />CRI-O 1.31 or later). Pods fail to start where it is unsupported. |  |  |
 
 
 #### LicenseCloudSpec
 
 
 
-LicenseCloudSpec marks a cluster licensed by Polars Cloud, which configures
-the license through the pod templates. The operator adds nothing for it.
+LicenseCloudSpec marks a cluster licensed by managed Polars Nanook, which
+configures the license through the pod templates. The operator adds nothing for it.
 
 
 
@@ -355,8 +355,8 @@ _Appears in:_
 
 
 
-LicenseOnPremSpec licenses the cluster with Polars workspace client
-credentials.
+LicenseOnPremSpec licenses the cluster with Polars Nanook workspace
+client credentials.
 
 
 
@@ -365,9 +365,9 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `clientID` _[ValueOrSource](#valueorsource)_ | ClientID of the Polars workspace. |  | ExactlyOneOf: [value valueFrom] <br /> |
-| `clientSecret` _[ValueOrSource](#valueorsource)_ | ClientSecret of the Polars workspace. |  | ExactlyOneOf: [value valueFrom] <br /> |
-| `workspaceID` _[ValueOrSource](#valueorsource)_ | WorkspaceID of the Polars workspace. |  | ExactlyOneOf: [value valueFrom] <br /> |
+| `clientID` _[ValueOrSource](#valueorsource)_ | ClientID of the Polars Nanook workspace. |  | ExactlyOneOf: [value valueFrom] <br /> |
+| `clientSecret` _[ValueOrSource](#valueorsource)_ | ClientSecret of the Polars Nanook workspace. |  | ExactlyOneOf: [value valueFrom] <br /> |
+| `workspaceID` _[ValueOrSource](#valueorsource)_ | WorkspaceID of the Polars Nanook workspace. |  | ExactlyOneOf: [value valueFrom] <br /> |
 | `licenseData` _[PersistentVolumeClaimRef](#persistentvolumeclaimref)_ | LicenseData persists the license certificate in an existing<br />PersistentVolumeClaim instead of an emptyDir, so it survives scheduler<br />pod restarts. |  | Optional: \{\} <br /> |
 
 
@@ -375,20 +375,20 @@ _Appears in:_
 
 
 
-LicenseSpec selects exactly one way the cluster's Polars license is
-provided.
+LicenseSpec selects exactly one way the cluster's Polars Nanook license
+is provided.
 
 _Validation:_
 - ExactlyOneOf: [onPrem onPremEnterprise cloud]
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `onPrem` _[LicenseOnPremSpec](#licenseonpremspec)_ | OnPrem licenses the cluster with Polars workspace client credentials. |  | Optional: \{\} <br /> |
+| `onPrem` _[LicenseOnPremSpec](#licenseonpremspec)_ | OnPrem licenses the cluster with Polars Nanook workspace client<br />credentials. |  | Optional: \{\} <br /> |
 | `onPremEnterprise` _[LicenseOnPremEnterpriseSpec](#licenseonprementerprisespec)_ | OnPremEnterprise licenses the cluster from a Secret holding an<br />On-Prem Enterprise license key; requires acceptEula to be true. |  | Optional: \{\} <br /> |
-| `cloud` _[LicenseCloudSpec](#licensecloudspec)_ | Cloud licenses is only used by Polars Cloud internally |  | Optional: \{\} <br /> |
+| `cloud` _[LicenseCloudSpec](#licensecloudspec)_ | Cloud licenses is only used by managed Polars Nanook internally |  | Optional: \{\} <br /> |
 
 
 #### LineageSpec
@@ -400,7 +400,7 @@ LineageSpec exports query lineage events to an external endpoint.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -467,7 +467,7 @@ _Validation:_
 - Enum: [off error warn info debug trace]
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description |
 | --- | --- |
@@ -488,7 +488,7 @@ ObservatorySpec configures the observatory dashboard.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -514,7 +514,7 @@ _Appears in:_
 | `memoryBudgetFraction` _float_ | MemoryBudgetFraction starts spilling when memory use exceeds this<br />fraction of the container memory limit, or of the node memory without<br />a limit. Polars defaults to 0.8. Sets POLARS_OOC_MEMORY_BUDGET_FRACTION. |  | Minimum: 0 <br />Optional: \{\} <br /> |
 | `memoryBudgetMB` _integer_ | MemoryBudgetMB starts spilling when memory use exceeds this many MB.<br />When both budgets are set, the lower one applies. No fixed cap when<br />unset. Sets POLARS_OOC_MEMORY_BUDGET_MB. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 | `diskBudgetMB` _integer_ | DiskBudgetMB aborts a query when its spill files exceed this many MB.<br />Polars defaults to 64000. Sets POLARS_OOC_DISK_BUDGET_MB. |  | Minimum: 1 <br />Optional: \{\} <br /> |
-| `oomKillThresholdMB` _integer_ | OOMKillThresholdMB aborts a task when its memory use exceeds this many<br />MB, so the worker reports an out-of-memory error instead of the kernel<br />killing the whole pod. Defaults to about 95% of the container memory<br />limit, or of the node allocatable memory without a limit. Requires<br />Polars on-premises 0.9.0 or later. Sets POLARS_OOMKILL_THRESHOLD_MB. |  | Minimum: 1 <br />Optional: \{\} <br /> |
+| `oomKillThresholdMB` _integer_ | OOMKillThresholdMB aborts a task when its memory use exceeds this many<br />MB, so the worker reports an out-of-memory error instead of the kernel<br />killing the whole pod. Defaults to about 95% of the container memory<br />limit, or of the node allocatable memory without a limit. Requires<br />Polars Nanook Compute 0.9.0 or later. Sets POLARS_OOMKILL_THRESHOLD_MB. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 
 
 #### PersistentVolumeClaimRef
@@ -536,11 +536,11 @@ _Appears in:_
 | `claimName` _string_ | ClaimName is the name of the existing PersistentVolumeClaim. |  |  |
 
 
-#### PolarsCluster
+#### PolarsNanookCluster
 
 
 
-PolarsCluster is the Schema for the polarsclusters API
+PolarsNanookCluster is the Schema for the polarsnanookclusters API
 
 
 
@@ -548,36 +548,36 @@ PolarsCluster is the Schema for the polarsclusters API
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `apiVersion` _string_ | `compute.pola.rs/v1` | | |
-| `kind` _string_ | `PolarsCluster` | | |
+| `apiVersion` _string_ | `nanook.polars.io/v1` | | |
+| `kind` _string_ | `PolarsNanookCluster` | | |
 | `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
-| `spec` _[PolarsClusterSpec](#polarsclusterspec)_ | spec defines the desired state of PolarsCluster |  | Required: \{\} <br /> |
-| `status` _[PolarsClusterStatus](#polarsclusterstatus)_ | status defines the observed state of PolarsCluster |  | Optional: \{\} <br /> |
+| `spec` _[PolarsNanookClusterSpec](#polarsnanookclusterspec)_ | spec defines the desired state of PolarsNanookCluster |  | Required: \{\} <br /> |
+| `status` _[PolarsNanookClusterStatus](#polarsnanookclusterstatus)_ | status defines the observed state of PolarsNanookCluster |  | Optional: \{\} <br /> |
 
 
-#### PolarsClusterSpec
+#### PolarsNanookClusterSpec
 
 
 
-PolarsClusterSpec defines the desired state of PolarsCluster
+PolarsNanookClusterSpec defines the desired state of PolarsNanookCluster
 
 
 
 _Appears in:_
-- [PolarsCluster](#polarscluster)
+- [PolarsNanookCluster](#polarsnanookcluster)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `telemetry` _[TelemetrySpec](#telemetryspec)_ | Telemetry configures exporting the cluster's OTLP traces and metrics. |  | Optional: \{\} <br /> |
 | `logLevel` _[LogLevel](#loglevel)_ | LogLevel is the log verbosity of the scheduler and workers. | info | Enum: [off error warn info debug trace] <br />Optional: \{\} <br /> |
 | `imagePullSecrets` _[LocalObjectReference](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/#localobjectreference-v1-core) array_ | ImagePullSecrets are references to Secrets in the same namespace to<br />use for pulling any of the cluster's images. |  | Optional: \{\} <br /> |
-| `clusterID` _string_ | ClusterID uniquely identifies the Polars cluster in a multi-tenant<br />environment. Defaults to "<namespace>/<name>". |  | Optional: \{\} <br /> |
+| `clusterID` _string_ | ClusterID uniquely identifies the cluster in a multi-tenant<br />environment. Defaults to "<namespace>/<name>". |  | Optional: \{\} <br /> |
 | `acceptEula` _boolean_ | AcceptEula must be set to true to use the On-Prem Enterprise license. | false | Optional: \{\} <br /> |
-| `version` _string_ | Version is the Polars on-premises release to run, as a semantic<br />version. The operator enforces its minimum supported release at<br />reconcile time. Version is used as the composed runtime's dist tag<br />unless runtime.composed.dist.tag overrides it; use that override for<br />non-release image tags. | 0.7.1 | MaxLength: 63 <br />Pattern: `^(?:latest\|(0\|[1-9]\d*)\.(0\|[1-9]\d*)\.(0\|[1-9]\d*)(?:-((?:0\|[1-9]\d*\|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0\|[1-9]\d*\|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?)$` <br />Optional: \{\} <br /> |
-| `runtime` _[RuntimeSpec](#runtimespec)_ | Runtime composes the scheduler/worker containers from the Polars<br />distribution and a Python base image. When nil, the pod templates must<br />bring their own image. |  | Optional: \{\} <br /> |
-| `license` _[LicenseSpec](#licensespec)_ | License selects how the cluster's Polars license is provided. |  | ExactlyOneOf: [onPrem onPremEnterprise cloud] <br /> |
-| `allowLocalSinks` _boolean_ | AllowLocalSinks permits workers to write query results to local disk.<br />Disabling this prevents all local writes; it is not possible to allow<br />only specific sink locations. Users can alternatively configure sinks<br />that write to object storage. More info:<br />https://docs.pola.rs/user-guide/io/cloud-storage/#writing-to-cloud-storage | true |  |
-| `allowLocalScans` _boolean_ | AllowLocalScans permits workers to read query inputs from local disk.<br />Disabling this prevents all local reads; it is not possible to allow<br />only specific scan locations. Users can alternatively configure scans<br />that read from object storage. More info:<br />https://docs.pola.rs/user-guide/io/cloud-storage/#reading-from-cloud-storage | false |  |
+| `version` _string_ | Version is the Polars Nanook Compute release to run, as a semantic<br />version. The operator enforces its minimum supported release at<br />reconcile time. Version is used as the composed runtime's dist tag<br />unless runtime.composed.dist.tag overrides it; use that override for<br />non-release image tags. | 0.7.1 | MaxLength: 63 <br />Pattern: `^(?:latest\|(0\|[1-9]\d*)\.(0\|[1-9]\d*)\.(0\|[1-9]\d*)(?:-((?:0\|[1-9]\d*\|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0\|[1-9]\d*\|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?)$` <br />Optional: \{\} <br /> |
+| `runtime` _[RuntimeSpec](#runtimespec)_ | Runtime composes the scheduler/worker containers from the Polars<br />Nanook Compute image and a Python base image. When nil, the pod templates<br />must bring their own image. |  | Optional: \{\} <br /> |
+| `license` _[LicenseSpec](#licensespec)_ | License selects how the cluster's Polars Nanook license is provided. |  | ExactlyOneOf: [onPrem onPremEnterprise cloud] <br /> |
+| `allowLocalSinks` _boolean_ | AllowLocalSinks permits workers to write query results to local disk.<br />Disabling this prevents all local writes; it is not possible to allow<br />only specific sink locations. Users can alternatively configure sinks<br />that write to object storage. More info:<br />https://docs.polars.io/user-guide/io/cloud-storage/#writing-to-cloud-storage | true |  |
+| `allowLocalScans` _boolean_ | AllowLocalScans permits workers to read query inputs from local disk.<br />Disabling this prevents all local reads; it is not possible to allow<br />only specific scan locations. Users can alternatively configure scans<br />that read from object storage. More info:<br />https://docs.polars.io/user-guide/io/cloud-storage/#reading-from-cloud-storage | false |  |
 | `allowAnonymousUsers` _boolean_ | AllowAnonymousUsers permits queries without a username. When false,<br />all queries must be sent with a set username. | true |  |
 | `anonymousResults` _[AnonymousResultsSpec](#anonymousresultsspec)_ | AnonymousResults is where results of queries that don't specify a<br />result location are stored. Object storage is recommended so results<br />persist; the compute plane never cleans up anonymous results itself. |  | ExactlyOneOf: [s3 abs gcs sharedFilesystem] <br />Optional: \{\} <br /> |
 | `checkpoint` _[CheckpointSpec](#checkpointspec)_ | Checkpoint enables checkpointing of queries: the scheduler<br />periodically checkpoints completed stages to the configured data<br />location so queries can resume after failures. |  | Optional: \{\} <br /> |
@@ -590,20 +590,20 @@ _Appears in:_
 | `workersPerQuery` _[WorkersPerQuerySpec](#workersperqueryspec)_ | WorkersPerQuery sets how many workers each query uses. |  | Optional: \{\} <br /> |
 
 
-#### PolarsClusterStatus
+#### PolarsNanookClusterStatus
 
 
 
-PolarsClusterStatus defines the observed state of PolarsCluster.
+PolarsNanookClusterStatus defines the observed state of PolarsNanookCluster.
 
 
 
 _Appears in:_
-- [PolarsCluster](#polarscluster)
+- [PolarsNanookCluster](#polarsnanookcluster)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/#condition-v1-meta) array_ | conditions represent the current state of the PolarsCluster resource.<br />Each condition has a unique type and reflects the status of a specific aspect of the resource.<br />Standard condition types include:<br />- "Available": the resource is fully functional<br />- "Progressing": the resource is being created or updated<br />- "Degraded": the resource failed to reach or maintain its desired state<br />The status of each condition is one of True, False, or Unknown. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/#condition-v1-meta) array_ | conditions represent the current state of the PolarsNanookCluster resource.<br />Each condition has a unique type and reflects the status of a specific aspect of the resource.<br />Standard condition types include:<br />- "Available": the resource is fully functional<br />- "Progressing": the resource is being created or updated<br />- "Degraded": the resource failed to reach or maintain its desired state<br />The status of each condition is one of True, False, or Unknown. |  | Optional: \{\} <br /> |
 | `operatorVersion` _string_ | OperatorVersion is the version of the operator that created this<br />cluster. Other versions leave the cluster as it is and report<br />OperatorVersionMismatch: it keeps running, but isn't scaled or repaired. |  | Optional: \{\} <br /> |
 | `observedGeneration` _integer_ | ObservedGeneration is the most recent spec generation reflected by<br />this status. Clients should treat the status as stale while it trails<br />metadata.generation. |  | Optional: \{\} <br /> |
 | `scheduler` _[SchedulerStatus](#schedulerstatus)_ | Scheduler is the observed state of the scheduler. |  | Optional: \{\} <br /> |
@@ -646,16 +646,16 @@ _Appears in:_
 
 
 
-RuntimeSpec selects how the Polars runtime is provided.
+RuntimeSpec selects how the Polars Nanook Compute runtime is provided.
 
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `composed` _[ComposedRuntimeSpec](#composedruntimespec)_ | Composed builds the scheduler and worker containers from the Polars<br />distribution image and a Python base image. |  |  |
+| `composed` _[ComposedRuntimeSpec](#composedruntimespec)_ | Composed builds the scheduler and worker containers from the Polars<br />Nanook Compute image and a Python base image. |  |  |
 
 
 #### SchedulerServicesSpec
@@ -686,25 +686,25 @@ SchedulerSpec configures the cluster's scheduler pod and its Services.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `services` _[SchedulerServicesSpec](#schedulerservicesspec)_ | Services configures the Services exposing the scheduler's ports. |  | Optional: \{\} <br /> |
 | `podTemplate` _[PodTemplateSpec](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/#podtemplatespec-v1-core)_ | PodTemplate customizes the scheduler pod; it is merged into the pod<br />the operator composes. Like a StatefulSet's, its restartPolicy must be<br />Always: a scheduler pod that fails is deleted and created again. |  | Optional: \{\} <br /> |
-| `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount configures the ServiceAccount the scheduler pod runs<br />as. Defaults to the namespace's default ServiceAccount when unset.<br />With autoscaling it instead defaults to "<cluster>-scheduler", created<br />by the operator, and the operator binds the scheduler's ServiceAccount<br />to a Role that lets it read and update this PolarsCluster. |  | Optional: \{\} <br /> |
+| `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount configures the ServiceAccount the scheduler pod runs<br />as. Defaults to the namespace's default ServiceAccount when unset.<br />With autoscaling it instead defaults to "<cluster>-scheduler", created<br />by the operator, and the operator binds the scheduler's ServiceAccount<br />to a Role that lets it read and update this PolarsNanookCluster. |  | Optional: \{\} <br /> |
 
 
 #### SchedulerStatus
 
 
 
-SchedulerStatus is the observed state of a PolarsCluster's scheduler.
+SchedulerStatus is the observed state of a PolarsNanookCluster's scheduler.
 
 
 
 _Appears in:_
-- [PolarsClusterStatus](#polarsclusterstatus)
+- [PolarsNanookClusterStatus](#polarsnanookclusterstatus)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -853,7 +853,7 @@ TelemetrySpec configures exporting the cluster's telemetry.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -900,21 +900,21 @@ _Appears in:_
 
 
 
-WorkerPoolDeclaration defines the desired state of a PolarsCluster's worker
+WorkerPoolDeclaration defines the desired state of a PolarsNanookCluster's worker
 pool. Changing anything but the replica fields replaces all workers at once,
 which interrupts running queries.
 
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `podTemplate` _[PodTemplateSpec](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/#podtemplatespec-v1-core)_ | PodTemplate customizes the worker pods; it is merged into the pod<br />the operator composes. Like a ReplicaSet's, its restartPolicy must be<br />Always: a worker pod that fails is replaced by a new one, and the<br />failed pod is left in place for inspection. |  | Optional: \{\} <br /> |
 | `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount configures the ServiceAccount the worker pods run as.<br />Defaults to the namespace's default ServiceAccount when unset. |  | Optional: \{\} <br /> |
 | `replicas` _integer_ | Replicas is the desired number of worker pods. With autoscaling the<br />scheduler updates it, so leave it out of manifests that get re-applied<br />(e.g. by GitOps), which would otherwise reset the scheduler's choice. | 0 | Minimum: 0 <br />Optional: \{\} <br /> |
-| `minReplicas` _integer_ | MinReplicas enables autoscaling: the scheduler resizes the pool<br />between minReplicas and maxReplicas to match the worker demand of<br />running queries. Requires workersPerQuery.default and Polars<br />on-premises 0.8.4 or later. The scheduler updates this PolarsCluster<br />through its ServiceAccount token, which must stay mounted. |  | Minimum: 0 <br />Optional: \{\} <br /> |
+| `minReplicas` _integer_ | MinReplicas enables autoscaling: the scheduler resizes the pool<br />between minReplicas and maxReplicas to match the worker demand of<br />running queries. Requires workersPerQuery.default and Polars<br />Nanook Compute 0.12.0 or later. The scheduler updates this<br />PolarsNanookCluster through its ServiceAccount token, which must stay<br />mounted. |  | Minimum: 0 <br />Optional: \{\} <br /> |
 | `maxReplicas` _integer_ | MaxReplicas is the most workers autoscaling scales up to. Unbounded<br />when unset. |  | Minimum: 0 <br />Optional: \{\} <br /> |
 | `workersToKeep` _string array_ | WorkersToKeep names worker pods to spare when scaling down, unless<br />replicas drops below their count. The autoscaler sets it to the<br />workers running queries. |  | Optional: \{\} <br /> |
 | `heartBeatInterval` _[Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/#duration-v1-meta)_ | HeartBeatInterval between workers and the scheduler. Defaults to 5s. |  | Optional: \{\} <br /> |
@@ -928,12 +928,12 @@ _Appears in:_
 
 
 
-WorkerPoolStatus is the observed state of a PolarsCluster's worker pool.
+WorkerPoolStatus is the observed state of a PolarsNanookCluster's worker pool.
 
 
 
 _Appears in:_
-- [PolarsClusterStatus](#polarsclusterstatus)
+- [PolarsNanookClusterStatus](#polarsnanookclusterstatus)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -951,7 +951,7 @@ WorkersPerQuerySpec sets how many workers each query uses.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |

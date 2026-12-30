@@ -17,35 +17,35 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 )
 
-var _ = Describe("PolarsCluster autoscaling", func() {
-	newCluster := func(name string) *computev1.PolarsCluster {
-		return &computev1.PolarsCluster{
+var _ = Describe("PolarsNanookCluster autoscaling", func() {
+	newCluster := func(name string) *nanookv1.PolarsNanookCluster {
+		return &nanookv1.PolarsNanookCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: validationNamespace},
-			Spec: computev1.PolarsClusterSpec{
-				Version: "0.8.4",
-				License: computev1.LicenseSpec{
-					OnPrem: &computev1.LicenseOnPremSpec{
-						ClientID:     computev1.ValueOrSource{Value: "id"},
-						ClientSecret: computev1.ValueOrSource{Value: "secret"},
-						WorkspaceID:  computev1.ValueOrSource{Value: "workspace"},
+			Spec: nanookv1.PolarsNanookClusterSpec{
+				Version: "0.12.0",
+				License: nanookv1.LicenseSpec{
+					OnPrem: &nanookv1.LicenseOnPremSpec{
+						ClientID:     nanookv1.ValueOrSource{Value: "id"},
+						ClientSecret: nanookv1.ValueOrSource{Value: "secret"},
+						WorkspaceID:  nanookv1.ValueOrSource{Value: "workspace"},
 					},
 				},
-				Scheduler: &computev1.SchedulerSpec{
+				Scheduler: &nanookv1.SchedulerSpec{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentScheduler, Image: testStandInImage}}},
 					},
 				},
-				WorkerPool: computev1.WorkerPoolDeclaration{
+				WorkerPool: nanookv1.WorkerPoolDeclaration{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
 					},
 					Replicas:    3,
 					MinReplicas: ptr.To[int32](0),
 				},
-				WorkersPerQuery: &computev1.WorkersPerQuerySpec{Default: ptr.To[int32](1)},
+				WorkersPerQuery: &nanookv1.WorkersPerQuerySpec{Default: ptr.To[int32](1)},
 			},
 		}
 	}
@@ -57,7 +57,7 @@ var _ = Describe("PolarsCluster autoscaling", func() {
 		Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
 		defer func() { _ = k8sClient.Delete(ctx, cluster) }()
 
-		reconciler := &PolarsClusterReconciler{Client: k8sClient, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(20)}
+		reconciler := &PolarsNanookClusterReconciler{Client: k8sClient, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(20)}
 		reconcileCluster := func() {
 			_, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: name})
 			Expect(err).NotTo(HaveOccurred())
@@ -69,8 +69,8 @@ var _ = Describe("PolarsCluster autoscaling", func() {
 		var role rbacv1.Role
 		Expect(k8sClient.Get(ctx, rbacName, &role)).To(Succeed())
 		Expect(role.Rules).To(ConsistOf(rbacv1.PolicyRule{
-			APIGroups:     []string{"compute.pola.rs"},
-			Resources:     []string{"polarsclusters"},
+			APIGroups:     []string{"nanook.polars.io"},
+			Resources:     []string{"polarsnanookclusters"},
 			ResourceNames: []string{name.Name},
 			Verbs:         []string{"get", "list", "watch", "patch", scaleOnlyVerb},
 		}))
@@ -79,20 +79,20 @@ var _ = Describe("PolarsCluster autoscaling", func() {
 		Expect(binding.Subjects).To(ConsistOf(rbacv1.Subject{Kind: rbacv1.ServiceAccountKind, Name: name.Name + "-scheduler", Namespace: name.Namespace}))
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name.Name + "-scheduler", Namespace: name.Namespace}, &corev1.ServiceAccount{})).To(Succeed())
 
-		By("allowing the scheduler the calls its autoscaler makes, on its own PolarsCluster only")
+		By("allowing the scheduler the calls its autoscaler makes, on its own PolarsNanookCluster only")
 		asScheduler := rest.CopyConfig(cfg)
 		asScheduler.Impersonate = rest.ImpersonationConfig{UserName: "system:serviceaccount:" + name.Namespace + ":" + name.Name + "-scheduler"}
 		schedulerClient, err := client.NewWithWatch(asScheduler, client.Options{Scheme: k8sClient.Scheme()})
 		Expect(err).NotTo(HaveOccurred())
-		Expect(schedulerClient.Get(ctx, name, &computev1.PolarsCluster{})).To(Succeed())
+		Expect(schedulerClient.Get(ctx, name, &nanookv1.PolarsNanookCluster{})).To(Succeed())
 		byName := client.MatchingFields{"metadata.name": name.Name}
-		Expect(schedulerClient.List(ctx, &computev1.PolarsClusterList{}, client.InNamespace(name.Namespace), byName)).To(Succeed())
-		watch, err := schedulerClient.Watch(ctx, &computev1.PolarsClusterList{}, client.InNamespace(name.Namespace), byName)
+		Expect(schedulerClient.List(ctx, &nanookv1.PolarsNanookClusterList{}, client.InNamespace(name.Namespace), byName)).To(Succeed())
+		watch, err := schedulerClient.Watch(ctx, &nanookv1.PolarsNanookClusterList{}, client.InNamespace(name.Namespace), byName)
 		Expect(err).NotTo(HaveOccurred())
 		watch.Stop()
 		Expect(schedulerClient.Patch(ctx, cluster, client.RawPatch(types.MergePatchType, []byte(`{"spec":{"workerPool":{"replicas":3}}}`)))).To(Succeed())
-		err = schedulerClient.List(ctx, &computev1.PolarsClusterList{}, client.InNamespace(name.Namespace))
-		Expect(apierrors.IsForbidden(err)).To(BeTrue(), "expected listing other PolarsClusters to be forbidden, got %v", err)
+		err = schedulerClient.List(ctx, &nanookv1.PolarsNanookClusterList{}, client.InNamespace(name.Namespace))
+		Expect(apierrors.IsForbidden(err)).To(BeTrue(), "expected listing other PolarsNanookClusters to be forbidden, got %v", err)
 
 		By("scaling down with the autoscaler's patch, sparing the workers it keeps")
 		workers := func() []string {
@@ -116,19 +116,19 @@ var _ = Describe("PolarsCluster autoscaling", func() {
 	})
 
 	DescribeTable("rejecting inconsistent autoscaling settings",
-		func(mutate func(*computev1.PolarsCluster), message string) {
+		func(mutate func(*nanookv1.PolarsNanookCluster), message string) {
 			cluster := newCluster("autoscaling-invalid")
 			mutate(cluster)
 			Expect(k8sClient.Create(context.Background(), cluster)).To(MatchError(ContainSubstring(message)))
 		},
-		Entry("without a default worker count", func(c *computev1.PolarsCluster) {
+		Entry("without a default worker count", func(c *nanookv1.PolarsNanookCluster) {
 			c.Spec.WorkersPerQuery = nil
 		}, "workersPerQuery.default is required"),
-		Entry("with a maximum but no minimum", func(c *computev1.PolarsCluster) {
+		Entry("with a maximum but no minimum", func(c *nanookv1.PolarsNanookCluster) {
 			c.Spec.WorkerPool.MinReplicas = nil
 			c.Spec.WorkerPool.MaxReplicas = ptr.To[int32](4)
 		}, "maxReplicas requires minReplicas"),
-		Entry("with the minimum above the maximum", func(c *computev1.PolarsCluster) {
+		Entry("with the minimum above the maximum", func(c *nanookv1.PolarsNanookCluster) {
 			c.Spec.WorkerPool.MinReplicas = ptr.To[int32](5)
 			c.Spec.WorkerPool.MaxReplicas = ptr.To[int32](4)
 		}, "minReplicas must not exceed maxReplicas"),

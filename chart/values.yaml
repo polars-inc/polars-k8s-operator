@@ -37,26 +37,26 @@ rbac:
   # -- Create the operator's Roles/ClusterRoles and bindings.
   create: true
   # -- false: ClusterRole/ClusterRoleBinding, and the operator reconciles
-  # PolarsClusters in every namespace.
+  # PolarsNanookClusters in every namespace.
   # true: Role/RoleBinding in the release namespace, and the operator only
-  # reconciles PolarsClusters there. The CRD, the ClusterRoles below and the
+  # reconciles PolarsNanookClusters there. The CRD, the ClusterRoles below and the
   # admission policy, if enabled, still need cluster-scoped install rights, and
   # the names of the last two get the release namespace appended so releases
   # in different namespaces don't collide.
   namespaced: false
-  # -- Aggregate PolarsCluster permissions into the default view, edit and admin ClusterRoles.
+  # -- Aggregate PolarsNanookCluster permissions into the default view, edit and admin ClusterRoles.
   aggregateClusterRoles: true
 
 admissionPolicy:
   # -- Install a ValidatingAdmissionPolicy that only lets an autoscaling
-  # scheduler scale its PolarsCluster. Without it, code running in the scheduler
+  # scheduler scale its PolarsNanookCluster. Without it, code running in the scheduler
   # can change the pods the operator creates. Requires Kubernetes 1.30 or later.
   enabled: false
 
 crds:
-  # -- Install the PolarsCluster CRD with the chart.
+  # -- Install the PolarsNanookCluster CRD with the chart.
   enabled: true
-  # -- Keep the CRD (and with it every PolarsCluster) when the release is uninstalled.
+  # -- Keep the CRD (and with it every PolarsNanookCluster) when the release is uninstalled.
   keep: true
 
 metrics:

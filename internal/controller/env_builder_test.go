@@ -6,7 +6,7 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 )
 
 func TestEnvBuilder_SectionJoining(t *testing.T) {
@@ -32,8 +32,8 @@ func TestEnvBuilder_FieldRefAndValueOrSource(t *testing.T) {
 
 	b := newEnvBuilder()
 	b.FieldRef("instance_id", "metadata.uid")
-	b.ValueOrSource("literal", computev1.ValueOrSource{Value: "x"})
-	b.ValueOrSource("sourced", computev1.ValueOrSource{
+	b.ValueOrSource("literal", nanookv1.ValueOrSource{Value: "x"})
+	b.ValueOrSource("sourced", nanookv1.ValueOrSource{
 		ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{Key: "k"}},
 	})
 
