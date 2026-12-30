@@ -592,7 +592,7 @@ type WorkerPoolDeclaration struct {
 	// MinReplicas enables autoscaling: the scheduler resizes the pool
 	// between minReplicas and maxReplicas to match the worker demand of
 	// running queries. Requires workersPerQuery.default and Polars
-	// on-premises 0.8.4 or later. The scheduler updates this PolarsNanookCluster
+	// on-premises 0.12.0 or later. The scheduler updates this PolarsNanookCluster
 	// through its ServiceAccount token, which must stay mounted.
 	// +kubebuilder:validation:Minimum=0
 	// +optional

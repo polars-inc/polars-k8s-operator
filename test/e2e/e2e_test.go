@@ -234,19 +234,19 @@ var _ = Describe("Manager", Ordered, func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(rustBacktrace).To(Equal("full"))
 
-			schedulerEnabled, err := containerEnvValue(clusterNamespace, schedulerPod, "PC_CUBLET__scheduler__enabled")
+			schedulerEnabled, err := containerEnvValue(clusterNamespace, schedulerPod, "NANOOK__scheduler__enabled")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(schedulerEnabled).To(Equal("true"))
 
 			By("verifying the license env vars were injected from the license fieldRef config")
 			cmd := exec.Command("kubectl", "get", "pod", schedulerPod, "-n", clusterNamespace,
-				"-o", "jsonpath={.spec.containers[0].env[?(@.name=='PC_CUBLET__license__on_prem__client_id')].valueFrom.fieldRef.fieldPath}")
+				"-o", "jsonpath={.spec.containers[0].env[?(@.name=='NANOOK__license__on_prem__client_id')].valueFrom.fieldRef.fieldPath}")
 			output, err := utils.Run(cmd)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(output).To(Equal("metadata.name"))
 
 			By("verifying the anonymous-results S3 endpoint was reflected from spec.anonymousResults")
-			anonymousResultsURL, err := containerEnvValue(clusterNamespace, schedulerPod, "PC_CUBLET__scheduler__anonymous_result_location__s3__url")
+			anonymousResultsURL, err := containerEnvValue(clusterNamespace, schedulerPod, "NANOOK__scheduler__anonymous_result_location__s3__url")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(anonymousResultsURL).To(Equal(anonymousResultsS3Endpoint))
 		})
@@ -264,12 +264,12 @@ var _ = Describe("Manager", Ordered, func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(rustBacktrace).To(Equal("full"))
 
-			workerEnabled, err := containerEnvValue(clusterNamespace, workerPod, "PC_CUBLET__worker__enabled")
+			workerEnabled, err := containerEnvValue(clusterNamespace, workerPod, "NANOOK__worker__enabled")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(workerEnabled).To(Equal("true"))
 
 			By("verifying the default (unconfigured) shuffle-data location env var")
-			shuffleLocalPath, err := containerEnvValue(clusterNamespace, workerPod, "PC_CUBLET__worker__shuffle_location__local__path")
+			shuffleLocalPath, err := containerEnvValue(clusterNamespace, workerPod, "NANOOK__worker__shuffle_location__local__path")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(shuffleLocalPath).To(Equal("/app/shuffle_data/shuffle_data"))
 
@@ -281,7 +281,7 @@ var _ = Describe("Manager", Ordered, func() {
 			Expect(output).To(Equal("/app/temporary_data"))
 
 			By("verifying the checkpoint-data S3 endpoint was reflected from spec.checkpoint")
-			checkpointURL, err := containerEnvValue(clusterNamespace, workerPod, "PC_CUBLET__worker__checkpoint_location__s3__url")
+			checkpointURL, err := containerEnvValue(clusterNamespace, workerPod, "NANOOK__worker__checkpoint_location__s3__url")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(checkpointURL).To(Equal(checkpointDataS3Endpoint))
 		})
@@ -423,7 +423,7 @@ var _ = Describe("Manager", Ordered, func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(names).NotTo(BeEmpty())
 
-			hostname, err := containerEnvValue(clusterNamespace, names[0], "PC_CUBLET__static_leader__scheduler_service__public_addr__hostname")
+			hostname, err := containerEnvValue(clusterNamespace, names[0], "NANOOK__static_leader__scheduler_service__public_addr__hostname")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(hostname).To(Equal(e2ePolarsNanookClusterName + "-scheduler-internal"))
 		})
@@ -1322,7 +1322,7 @@ func busyboxPolarsNanookCluster(ns, name string, replicas int32) *nanookv1.Polar
 
 func polarsNanookClusterManifest(ns, name string, poolReplicas int) string {
 	cluster := busyboxPolarsNanookCluster(ns, name, int32(poolReplicas))
-	cluster.Spec.Version = "0.8.4"
+	cluster.Spec.Version = "0.12.0"
 	cluster.Spec.WorkerPool.MinReplicas = ptr.To[int32](0)
 	cluster.Spec.WorkersPerQuery = &nanookv1.WorkersPerQuerySpec{Default: ptr.To[int32](1)}
 	cluster.Spec.AnonymousResults = &nanookv1.AnonymousResultsSpec{

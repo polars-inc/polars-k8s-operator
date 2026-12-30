@@ -589,11 +589,11 @@ func TestClusterVersion_AutoscalingMinimum(t *testing.T) {
 	cluster := schedulerCluster(corev1.Container{})
 	cluster.Spec.WorkerPool.MinReplicas = ptr.To[int32](0)
 
-	cluster.Spec.Version = "0.8.3"
+	cluster.Spec.Version = "0.11.4"
 	_, err := clusterVersion(cluster)
-	g.Expect(err).To(MatchError(ContainSubstring("does not support autoscaling: it requires at least 0.8.4")))
+	g.Expect(err).To(MatchError(ContainSubstring("does not support autoscaling: it requires at least 0.12.0")))
 
-	cluster.Spec.Version = "0.8.4"
+	cluster.Spec.Version = "0.12.0"
 	_, err = clusterVersion(cluster)
 	g.Expect(err).NotTo(HaveOccurred())
 }

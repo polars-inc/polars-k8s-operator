@@ -80,10 +80,9 @@ var minSupportedVersion = utilversion.MustParseSemantic("0.7.1")
 // unknown section instead of ignoring it.
 var minCloudLicenseVersion = utilversion.MustParseSemantic("0.8.0")
 
-// 0.8.4 is the first release with both default_workers_per_query, which
-// cublet requires with autoscaling, and an autoscaler that reads an unset
-// maxReplicas as unbounded.
-var minAutoscalingVersion = utilversion.MustParseSemantic("0.8.4")
+// 0.12.0 is the first release whose autoscaler scales a PolarsNanookCluster;
+// older ones look for a PolarsCluster.
+var minAutoscalingVersion = utilversion.MustParseSemantic("0.12.0")
 
 // 0.9.0 moved cluster_mode from [observatory] to the top level. Newer
 // releases silently ignore the old key and fall back to bare metal.

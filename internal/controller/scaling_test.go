@@ -25,7 +25,7 @@ var _ = Describe("PolarsNanookCluster autoscaling", func() {
 		return &nanookv1.PolarsNanookCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: validationNamespace},
 			Spec: nanookv1.PolarsNanookClusterSpec{
-				Version: "0.8.4",
+				Version: "0.12.0",
 				License: nanookv1.LicenseSpec{
 					OnPrem: &nanookv1.LicenseOnPremSpec{
 						ClientID:     nanookv1.ValueOrSource{Value: "id"},
