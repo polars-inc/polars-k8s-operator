@@ -560,9 +560,13 @@ type ServiceConfig struct {
 	ClusterIP string `json:"clusterIP,omitempty"`
 }
 
-// WorkerPoolDeclaration defines the desired state of a PolarsCluster's worker pool.
+// WorkerPoolDeclaration defines the desired state of a PolarsCluster's worker
+// pool. Changing anything but the replica fields replaces all workers at once,
+// which interrupts running queries.
 // +kubebuilder:validation:XValidation:rule="!has(self.maxReplicas) || has(self.minReplicas)",message="maxReplicas requires minReplicas"
 // +kubebuilder:validation:XValidation:rule="!has(self.minReplicas) || !has(self.maxReplicas) || self.minReplicas <= self.maxReplicas",message="minReplicas must not exceed maxReplicas"
+// +kubebuilder:validation:XValidation:rule="has(self.minReplicas) == has(oldSelf.minReplicas)",fieldPath=".minReplicas",message="autoscaling can't be turned on or off after creation; recreate the cluster to change it"
+// +kubebuilder:validation:XValidation:rule="has(oldSelf.minReplicas) || self.replicas == oldSelf.replicas",fieldPath=".replicas",message="can only change after creation on a cluster with autoscaling (workerPool.minReplicas)"
 type WorkerPoolDeclaration struct {
 	// PodTemplate customizes the worker pods; it is merged into the pod
 	// the operator composes. Like a ReplicaSet's, its restartPolicy must be

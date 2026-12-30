@@ -302,20 +302,15 @@ func podTemplateHash(pod *corev1.Pod) (string, error) {
 }
 
 // reconcileScheduler creates the cluster's singleton scheduler pod if it
-// doesn't exist yet, recreates it when the computed template changed, and
-// reports whether it's currently Ready plus a message explaining why when
-// it's not, and whether it just created the pod. Like a StatefulSet, it never
-// creates a replacement before the old pod is gone, even if the pod's node died.
+// doesn't exist yet, recreates it when it stopped, and reports whether it's
+// currently Ready plus a message explaining why when it's not, and whether it
+// just created the pod. Like a StatefulSet, it never creates a replacement
+// before the old pod is gone, even if the pod's node died.
 func (r *PolarsClusterReconciler) reconcileScheduler(ctx context.Context, cluster *computev1.PolarsCluster) (computev1.SchedulerStatus, string, bool, error) {
 	pod, err := BuildSchedulerPodTemplate(cluster)
 	if err != nil {
 		return computev1.SchedulerStatus{}, "", false, err
 	}
-	hash, err := podTemplateHash(&pod)
-	if err != nil {
-		return computev1.SchedulerStatus{}, "", false, err
-	}
-	pod.Labels[templateHashLabel] = hash
 
 	var existing corev1.Pod
 	err = r.Get(ctx, client.ObjectKey{Namespace: pod.Namespace, Name: pod.Name}, &existing)
@@ -335,15 +330,6 @@ func (r *PolarsClusterReconciler) reconcileScheduler(ctx context.Context, cluste
 	}
 	if !v1.IsControlledBy(&existing, cluster) {
 		return computev1.SchedulerStatus{}, "", false, schedulerPodConflict(cluster, &existing)
-	}
-
-	if existing.DeletionTimestamp.IsZero() && existing.Labels[templateHashLabel] != hash {
-		if err := r.Delete(ctx, &existing); err != nil && !apierrors.IsNotFound(err) {
-			return computev1.SchedulerStatus{}, "", false, err
-		}
-		r.Recorder.Eventf(cluster, nil, corev1.EventTypeNormal, "SchedulerPodRecreating", actionDeletePod, "Deleted scheduler pod %s for a template change", existing.Name)
-		// recreated on the next reconcile once the old pod is gone
-		return computev1.SchedulerStatus{Ready: false}, "scheduler pod is being recreated for a template change", false, nil
 	}
 
 	// The kubelet never restarts a stopped pod, and its fixed name means it

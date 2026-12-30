@@ -283,6 +283,8 @@ push, draft release, chart packaged but not published).
   (`status.operatorVersion`), so how pods are rendered can change between versions
   without a migration. Everything it creates needs an owner reference to the
   PolarsCluster, as that's what cleans up clusters of other versions.
+- Spec fields can't change after creation, unless `hack/immutable-spec` lists them
+  as editable.
 - `rbac.namespaced=true` renders Roles in the release namespace and sets
   `WATCH_NAMESPACE`, which restricts the manager's cache to that namespace.
 - `make helm-lint` lints the chart with each optional feature toggled (runs in
