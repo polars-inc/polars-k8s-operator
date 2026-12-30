@@ -20,17 +20,17 @@ import (
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 	"sigs.k8s.io/yaml"
 
-	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
-	"github.com/polars-inc/polars-k8s-operator/test/utils"
+	nanookv1 "github.com/polars-inc/polars-nanook-k8s-operator/api/v1"
+	"github.com/polars-inc/polars-nanook-k8s-operator/test/utils"
 )
 
 // namespace where the project is deployed in
-const namespace = "polars-k8s-operator-system"
+const namespace = "polars-nanook-k8s-operator-system"
 
-const clusterNamespace = "polars-k8s-operator-e2e-clusters"
+const clusterNamespace = "polars-nanook-k8s-operator-e2e-clusters"
 
 // metricsServiceName is the name of the metrics service of the project
-const metricsServiceName = "polars-k8s-operator-controller-manager-metrics-service"
+const metricsServiceName = "polars-nanook-k8s-operator-controller-manager-metrics-service"
 
 var _ = Describe("Manager", Ordered, func() {
 	var controllerPodName string
@@ -699,13 +699,13 @@ var _ = Describe("Manager", Ordered, func() {
 			}
 
 			BeforeAll(func() {
-				cmd := exec.Command("helm", "template", "polars-k8s-operator", "--devel",
-					"--repo", "https://polars-inc.github.io/helm-charts", "--show-only", "templates/crds.yaml")
-				output, err := utils.Run(cmd)
-				Expect(err).NotTo(HaveOccurred())
-				if !strings.Contains(output, "kind: PolarsNanookCluster") {
-					Skip("the last release doesn't have the PolarsNanookCluster kind yet")
+				cmd := exec.Command("helm", "show", "chart", "polars-nanook-k8s-operator", "--devel",
+					"--repo", "https://polars-inc.github.io/helm-charts")
+				_, err := utils.Run(cmd)
+				if err != nil && strings.Contains(err.Error(), "not found") {
+					Skip("the chart has no release yet")
 				}
+				Expect(err).NotTo(HaveOccurred())
 			})
 
 			AfterAll(func() {
@@ -719,7 +719,7 @@ var _ = Describe("Manager", Ordered, func() {
 				cmd := exec.Command("make", "helm-uninstall", "HELM_NAMESPACE="+namespace)
 				_, err := utils.Run(cmd)
 				Expect(err).NotTo(HaveOccurred())
-				cmd = exec.Command("helm", "install", "polars-k8s-operator", "polars-k8s-operator", "--devel",
+				cmd = exec.Command("helm", "install", "polars-nanook-k8s-operator", "polars-nanook-k8s-operator", "--devel",
 					"--repo", "https://polars-inc.github.io/helm-charts", "--namespace", namespace,
 					"--wait", "--timeout", "5m")
 				_, err = utils.Run(cmd)
@@ -822,7 +822,7 @@ var _ = Describe("Manager", Ordered, func() {
 				}).Should(Succeed())
 
 				By("checking the manager hit no Forbidden errors")
-				cmd := exec.Command("kubectl", "logs", "deployment/polars-k8s-operator-controller-manager",
+				cmd := exec.Command("kubectl", "logs", "deployment/polars-nanook-k8s-operator-controller-manager",
 					"-n", clusterNamespace)
 				logs, err := utils.Run(cmd)
 				Expect(err).NotTo(HaveOccurred())

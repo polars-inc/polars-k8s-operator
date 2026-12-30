@@ -22,7 +22,7 @@ import (
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 	gwac "sigs.k8s.io/gateway-api/applyconfiguration/apis/v1"
 
-	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-nanook-k8s-operator/api/v1"
 )
 
 const (

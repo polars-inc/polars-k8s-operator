@@ -2,9 +2,9 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: {{ include "polars-k8s-operator.clusterResourceName" (dict "suffix" "view" "context" $) }}
+  name: {{ include "polars-nanook-k8s-operator.clusterResourceName" (dict "suffix" "view" "context" $) }}
   labels:
-    {{- include "polars-k8s-operator.labels" . | nindent 4 }}
+    {{- include "polars-nanook-k8s-operator.labels" . | nindent 4 }}
     rbac.authorization.k8s.io/aggregate-to-view: "true"
     rbac.authorization.k8s.io/aggregate-to-edit: "true"
     rbac.authorization.k8s.io/aggregate-to-admin: "true"
@@ -22,9 +22,9 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: {{ include "polars-k8s-operator.clusterResourceName" (dict "suffix" "edit" "context" $) }}
+  name: {{ include "polars-nanook-k8s-operator.clusterResourceName" (dict "suffix" "edit" "context" $) }}
   labels:
-    {{- include "polars-k8s-operator.labels" . | nindent 4 }}
+    {{- include "polars-nanook-k8s-operator.labels" . | nindent 4 }}
     rbac.authorization.k8s.io/aggregate-to-edit: "true"
     rbac.authorization.k8s.io/aggregate-to-admin: "true"
 rules:

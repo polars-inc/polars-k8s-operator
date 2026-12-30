@@ -78,7 +78,7 @@ test: manifests generate fmt vet setup-envtest ## Run tests.
 # - KUBECTL_KUBERC=true
 # CertManager is installed by default; skip with:
 # - CERT_MANAGER_INSTALL_SKIP=true
-KIND_CLUSTER ?= polars-k8s-operator-test-e2e
+KIND_CLUSTER ?= polars-nanook-k8s-operator-test-e2e
 
 .PHONY: setup-test-e2e
 setup-test-e2e: ## Set up a Kind cluster for e2e tests if it does not exist
@@ -152,10 +152,10 @@ PLATFORMS ?= linux/arm64,linux/amd64,linux/s390x,linux/ppc64le
 docker-buildx: ## Build and push docker image for the manager for cross-platform support
 	# copy existing Dockerfile and insert --platform=${BUILDPLATFORM} into Dockerfile.cross, and preserve the original Dockerfile
 	sed -e '1 s/\(^FROM\)/FROM --platform=\$$\{BUILDPLATFORM\}/; t' -e ' 1,// s//FROM --platform=\$$\{BUILDPLATFORM\}/' Dockerfile > Dockerfile.cross
-	- $(CONTAINER_TOOL) buildx create --name polars-k8s-operator-builder
-	$(CONTAINER_TOOL) buildx use polars-k8s-operator-builder
+	- $(CONTAINER_TOOL) buildx create --name polars-nanook-k8s-operator-builder
+	$(CONTAINER_TOOL) buildx use polars-nanook-k8s-operator-builder
 	$(CONTAINER_TOOL) buildx build --push --platform=$(PLATFORMS) --build-arg VERSION=$(VERSION) --tag ${IMG} -f Dockerfile.cross .
-	- $(CONTAINER_TOOL) buildx rm polars-k8s-operator-builder
+	- $(CONTAINER_TOOL) buildx rm polars-nanook-k8s-operator-builder
 	rm Dockerfile.cross
 
 ## Chart version and appVersion (and so the default image tag); releases set it from the git tag.
@@ -165,7 +165,7 @@ CHART_BUILD_DIR = dist/chart
 # Static manifests are rendered from the Helm chart like cert-manager's: pinned
 # Kubernetes and API versions so the output doesn't depend on a cluster, and
 # creator=static to drop the Helm-specific labels.
-STATIC_MANIFEST_ARGS = polars-k8s-operator $(CHART_BUILD_DIR) --namespace=polars-k8s-operator-system \
+STATIC_MANIFEST_ARGS = polars-nanook-k8s-operator $(CHART_BUILD_DIR) --namespace=polars-nanook-k8s-operator-system \
 	--kube-version="$(ENVTEST_K8S_VERSION).0" --api-versions="" --set="creator=static"
 
 .PHONY: build-installer
@@ -319,9 +319,9 @@ endef
 ## Helm binary to use for deploying the chart
 HELM ?= helm
 ## Namespace to deploy the Helm release
-HELM_NAMESPACE ?= polars-k8s-operator-system
+HELM_NAMESPACE ?= polars-nanook-k8s-operator-system
 ## Name of the Helm release
-HELM_RELEASE ?= polars-k8s-operator
+HELM_RELEASE ?= polars-nanook-k8s-operator
 ## Path to the Helm chart directory
 HELM_CHART_DIR ?= $(CHART_BUILD_DIR)
 ## Additional arguments to pass to helm commands

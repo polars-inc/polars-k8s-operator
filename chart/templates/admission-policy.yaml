@@ -1,11 +1,11 @@
 {{- if .Values.admissionPolicy.enabled }}
-{{- $name := include "polars-k8s-operator.clusterResourceName" (dict "suffix" "scale-only" "context" $) }}
+{{- $name := include "polars-nanook-k8s-operator.clusterResourceName" (dict "suffix" "scale-only" "context" $) }}
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
   name: {{ $name }}
   labels:
-    {{- include "polars-k8s-operator.labels" . | nindent 4 }}
+    {{- include "polars-nanook-k8s-operator.labels" . | nindent 4 }}
 spec:
   failurePolicy: Fail
   matchConstraints:
@@ -45,7 +45,7 @@ kind: ValidatingAdmissionPolicyBinding
 metadata:
   name: {{ $name }}
   labels:
-    {{- include "polars-k8s-operator.labels" . | nindent 4 }}
+    {{- include "polars-nanook-k8s-operator.labels" . | nindent 4 }}
 spec:
   policyName: {{ $name }}
   validationActions: [Deny]

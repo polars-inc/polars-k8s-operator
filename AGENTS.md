@@ -1,4 +1,4 @@
-# polars-k8s-operator - AI Agent Guide
+# polars-nanook-k8s-operator - AI Agent Guide
 
 ## Project Structure
 
@@ -307,9 +307,9 @@ make helm-rollback                                       # Rollback to previous 
 **For end users:**
 ```bash
 helm repo add polars-inc https://polars-inc.github.io/helm-charts
-helm install polars-k8s-operator polars-inc/polars-k8s-operator
+helm install polars-nanook-k8s-operator polars-inc/polars-nanook-k8s-operator
 # or the YAML bundle:
-kubectl apply --server-side -f https://github.com/polars-inc/polars-k8s-operator/releases/download/vX.Y.Z/install.yaml
+kubectl apply --server-side -f https://github.com/polars-inc/polars-nanook-k8s-operator/releases/download/vX.Y.Z/install.yaml
 ```
 
 ## References

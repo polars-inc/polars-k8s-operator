@@ -1,4 +1,4 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: polars-k8s-operator-system
+  name: polars-nanook-k8s-operator-system

@@ -8,10 +8,10 @@
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
-  name: {{ include "polars-k8s-operator.resourceName" (dict "suffix" "controller-manager" "context" $) }}
+  name: {{ include "polars-nanook-k8s-operator.resourceName" (dict "suffix" "controller-manager" "context" $) }}
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "polars-k8s-operator.labels" . | nindent 4 }}
+    {{- include "polars-nanook-k8s-operator.labels" . | nindent 4 }}
     {{- with .Values.serviceMonitor.additionalLabels }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
@@ -19,7 +19,7 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/instance: {{ .Release.Name }}
-      {{- include "polars-k8s-operator.selectorLabels" . | nindent 6 }}
+      {{- include "polars-nanook-k8s-operator.selectorLabels" . | nindent 6 }}
   namespaceSelector:
     matchNames:
     - {{ .Release.Namespace }}
