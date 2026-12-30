@@ -1,11 +1,11 @@
 # Polars Kubernetes Operator
 
-Kubernetes operator for managing Polars Clusters
+Kubernetes operator for managing Polars Nanook clusters
 
 ## Description
 
 This operator manages `PolarsNanookCluster` custom resources, each running a
-[Polars On-Premises](https://docs.pola.rs/polars-on-premises/) cluster
+[Polars Nanook](https://docs.nanook.polars.io/) cluster
 (scheduler + worker pool) on Kubernetes. It composes the scheduler/worker
 Deployments, Services, optional Gateway API routes, licensing, and storage
 config from a single CR.

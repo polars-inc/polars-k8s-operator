@@ -1,6 +1,6 @@
 apiVersion: v2
 name: polars-k8s-operator
-description: Kubernetes operator for managing Polars Clusters
+description: Kubernetes operator for managing Polars Nanook clusters
 type: application
 
 # Stamped from the release tag by .github/workflows/release.yml.

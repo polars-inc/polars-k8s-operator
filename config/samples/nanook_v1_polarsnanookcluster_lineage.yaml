@@ -1,5 +1,5 @@
 # Export OpenLineage events to a collector (e.g. Marquez) for query
-# lineage tracking. See https://docs.pola.rs/polars-on-premises/integrations/openlineage/
+# lineage tracking. See https://docs.nanook.polars.io/run/openlineage/
 apiVersion: nanook.polars.io/v1
 kind: PolarsNanookCluster
 metadata:

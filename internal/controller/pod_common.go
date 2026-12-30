@@ -72,7 +72,7 @@ func distTag(cluster *nanookv1.PolarsNanookCluster) string {
 	return cluster.Spec.Version
 }
 
-// minSupportedVersion is the oldest Polars on-premises release this operator
+// minSupportedVersion is the oldest Polars Nanook Compute release this operator
 // can manage.
 var minSupportedVersion = utilversion.MustParseSemantic("0.7.1")
 
