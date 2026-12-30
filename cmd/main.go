@@ -24,7 +24,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 	"github.com/polars-inc/polars-k8s-operator/internal/controller"
 	"github.com/polars-inc/polars-k8s-operator/internal/telemetry"
 	// +kubebuilder:scaffold:imports
@@ -38,7 +38,7 @@ var (
 func init() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 
-	utilruntime.Must(computev1.AddToScheme(scheme))
+	utilruntime.Must(nanookv1.AddToScheme(scheme))
 	utilruntime.Must(gatewayv1.Install(scheme))
 	// +kubebuilder:scaffold:scheme
 }
@@ -174,7 +174,7 @@ func main() {
 		WebhookServer:          webhookServer,
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         enableLeaderElection,
-		LeaderElectionID:       "0fa7f801.pola.rs",
+		LeaderElectionID:       "0fa7f801.polars.io",
 		// LeaderElectionReleaseOnCancel defines if the leader should step down voluntarily
 		// when the Manager ends. This requires the binary to immediately end when the
 		// Manager is stopped, otherwise, this setting is unsafe. Setting this significantly

@@ -36,33 +36,6 @@ rules:
   - create
   - patch
 - apiGroups:
-  - compute.pola.rs
-  resources:
-  - polarsclusters
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - scale-only
-  - update
-  - watch
-- apiGroups:
-  - compute.pola.rs
-  resources:
-  - polarsclusters/finalizers
-  verbs:
-  - update
-- apiGroups:
-  - compute.pola.rs
-  resources:
-  - polarsclusters/status
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
   - gateway.networking.k8s.io
   resources:
   - grpcroutes
@@ -75,6 +48,33 @@ rules:
   - patch
   - update
   - watch
+- apiGroups:
+  - nanook.polars.io
+  resources:
+  - polarsclusters
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - scale-only
+  - update
+  - watch
+- apiGroups:
+  - nanook.polars.io
+  resources:
+  - polarsclusters/finalizers
+  verbs:
+  - update
+- apiGroups:
+  - nanook.polars.io
+  resources:
+  - polarsclusters/status
+  verbs:
+  - get
+  - patch
+  - update
 - apiGroups:
   - rbac.authorization.k8s.io
   resources:

@@ -10,7 +10,7 @@ spec:
   failurePolicy: Fail
   matchConstraints:
     resourceRules:
-    - apiGroups: [compute.pola.rs]
+    - apiGroups: [nanook.polars.io]
       apiVersions: ["*"]
       operations: [UPDATE]
       resources: [polarsclusters]
@@ -18,12 +18,12 @@ spec:
   # The operator gives an autoscaling scheduler's ServiceAccount this verb.
   - name: scale-only
     expression: >-
-      authorizer.group('compute.pola.rs').resource('polarsclusters').namespace(request.namespace)
+      authorizer.group('nanook.polars.io').resource('polarsclusters').namespace(request.namespace)
       .name(request.name).check('scale-only').allowed()
   # Admins with every verb have the one above too.
   - name: may-not-update
     expression: >-
-      !authorizer.group('compute.pola.rs').resource('polarsclusters').namespace(request.namespace)
+      !authorizer.group('nanook.polars.io').resource('polarsclusters').namespace(request.namespace)
       .name(request.name).check('update').allowed()
   validations:
   - message: an autoscaling scheduler can only change workerPool.replicas and workersToKeep

@@ -20,7 +20,7 @@ import (
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 	"sigs.k8s.io/yaml"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 	"github.com/polars-inc/polars-k8s-operator/test/utils"
 )
 
@@ -356,16 +356,16 @@ var _ = Describe("Manager", Ordered, func() {
 		itSetsOverallReadyCondition(busyboxSpecConfig)
 
 		itRejectsInvalidPodTemplate("scheduler", "SchedulerReady", "scheduler.podTemplate",
-			func() computev1.PolarsClusterSpec {
-				return computev1.PolarsClusterSpec{
-					License: computev1.LicenseSpec{
-						OnPrem: &computev1.LicenseOnPremSpec{
+			func() nanookv1.PolarsClusterSpec {
+				return nanookv1.PolarsClusterSpec{
+					License: nanookv1.LicenseSpec{
+						OnPrem: &nanookv1.LicenseOnPremSpec{
 							ClientID:     fieldRefValue("metadata.name"),
 							ClientSecret: fieldRefValue("metadata.name"),
 							WorkspaceID:  fieldRefValue("metadata.name"),
 						},
 					},
-					Scheduler: &computev1.SchedulerSpec{},
+					Scheduler: &nanookv1.SchedulerSpec{},
 				}
 			},
 			func(g Gomega, clusterName string) {
@@ -376,23 +376,23 @@ var _ = Describe("Manager", Ordered, func() {
 		)
 
 		itRejectsInvalidPodTemplate("worker", "WorkerPoolReady", "workerPool.podTemplate",
-			func() computev1.PolarsClusterSpec {
-				return computev1.PolarsClusterSpec{
-					License: computev1.LicenseSpec{
-						OnPrem: &computev1.LicenseOnPremSpec{
+			func() nanookv1.PolarsClusterSpec {
+				return nanookv1.PolarsClusterSpec{
+					License: nanookv1.LicenseSpec{
+						OnPrem: &nanookv1.LicenseOnPremSpec{
 							ClientID:     fieldRefValue("metadata.name"),
 							ClientSecret: fieldRefValue("metadata.name"),
 							WorkspaceID:  fieldRefValue("metadata.name"),
 						},
 					},
-					Scheduler: &computev1.SchedulerSpec{
+					Scheduler: &nanookv1.SchedulerSpec{
 						PodTemplate: ptr.To(busyboxPodTemplate("scheduler")),
 					},
 				}
 			},
 			func(g Gomega, clusterName string) {
 				names, err := podNamesForSelector(clusterNamespace,
-					fmt.Sprintf("compute.pola.rs/cluster=%s,compute.pola.rs/component=worker", clusterName))
+					fmt.Sprintf("nanook.polars.io/cluster=%s,nanook.polars.io/component=worker", clusterName))
 				g.Expect(err).NotTo(HaveOccurred())
 				g.Expect(names).To(BeEmpty())
 			},
@@ -435,15 +435,15 @@ var _ = Describe("Manager", Ordered, func() {
 		// This keeps the checked-in sample manifest honest: the raw YAML a
 		// user would apply must stay valid against the CRD schema.
 		It("should accept the checked-in sample manifest", func() {
-			By("applying config/samples/compute_v1_polarscluster.yaml")
+			By("applying config/samples/nanook_v1_polarscluster.yaml")
 			cmd := exec.Command("kubectl", "apply", "-n", clusterNamespace,
-				"-f", "config/samples/compute_v1_polarscluster.yaml")
+				"-f", "config/samples/nanook_v1_polarscluster.yaml")
 			_, err := utils.Run(cmd)
 			Expect(err).NotTo(HaveOccurred(), "The checked-in sample manifest should be accepted")
 
 			By("deleting the sample PolarsCluster")
 			cmd = exec.Command("kubectl", "delete", "-n", clusterNamespace,
-				"-f", "config/samples/compute_v1_polarscluster.yaml")
+				"-f", "config/samples/nanook_v1_polarscluster.yaml")
 			_, err = utils.Run(cmd)
 			Expect(err).NotTo(HaveOccurred())
 		})
@@ -605,7 +605,7 @@ var _ = Describe("Manager", Ordered, func() {
 
 			It("should accept the checked-in Gateway API routes sample manifest", func() {
 				cmd := exec.Command("kubectl", "apply", "--dry-run=server", "-n", clusterNamespace,
-					"-f", "config/samples/compute_v1_polarscluster_gateway_routes.yaml")
+					"-f", "config/samples/nanook_v1_polarscluster_gateway_routes.yaml")
 				_, err := utils.Run(cmd)
 				Expect(err).NotTo(HaveOccurred(), "The checked-in Gateway API routes sample manifest should be accepted")
 			})
@@ -691,7 +691,7 @@ var _ = Describe("Manager", Ordered, func() {
 			clusters := []string{e2eUpgradeClusterName, e2eUpgradeComposedClusterName}
 			podUIDs := func(g Gomega) []string {
 				cmd := exec.Command("kubectl", "get", "pods", "-n", clusterNamespace,
-					"-l", fmt.Sprintf("compute.pola.rs/cluster in (%s)", strings.Join(clusters, ",")),
+					"-l", fmt.Sprintf("nanook.polars.io/cluster in (%s)", strings.Join(clusters, ",")),
 					"--sort-by=.metadata.name", "-o", "jsonpath={range .items[*]}{.metadata.name} {.metadata.uid} {.metadata.deletionTimestamp}{\"\\n\"}{end}")
 				output, err := utils.Run(cmd)
 				g.Expect(err).NotTo(HaveOccurred())
@@ -975,7 +975,7 @@ func itSetsOverallReadyCondition(cfg sharedSpecConfig) {
 // never composes a Pod for the broken component.
 func itRejectsInvalidPodTemplate(
 	component, conditionType, templateField string,
-	buildSpec func() computev1.PolarsClusterSpec,
+	buildSpec func() nanookv1.PolarsClusterSpec,
 	verifyNoPod func(g Gomega, clusterName string),
 ) {
 	title := fmt.Sprintf("should record a Warning event and leave %s not Ready when the %s podTemplate is invalid",
@@ -1213,18 +1213,18 @@ const namespacedRBACClusterName = "e2e-cluster-namespaced-rbac"
 // version is below.
 func namespacedRBACPolarsClusterManifest(ns, name string) string {
 	cluster := busyboxPolarsCluster(ns, name, 0)
-	cluster.Spec.Version = computev1.LatestVersion
+	cluster.Spec.Version = nanookv1.LatestVersion
 	cluster.Spec.WorkerPool.MinReplicas = ptr.To[int32](0)
 	cluster.Spec.WorkerPool.MaxReplicas = ptr.To[int32](1)
-	cluster.Spec.WorkersPerQuery = &computev1.WorkersPerQuerySpec{Default: ptr.To[int32](1)}
+	cluster.Spec.WorkersPerQuery = &nanookv1.WorkersPerQuerySpec{Default: ptr.To[int32](1)}
 	return mustMarshalManifest(cluster)
 }
 
-func composedPolarsCluster(ns, name string, imageVolume bool) *computev1.PolarsCluster {
+func composedPolarsCluster(ns, name string, imageVolume bool) *nanookv1.PolarsCluster {
 	cluster := busyboxPolarsCluster(ns, name, 1)
-	cluster.Spec.Runtime = &computev1.RuntimeSpec{
-		Composed: computev1.ComposedRuntimeSpec{
-			Dist: &computev1.ImageSpec{
+	cluster.Spec.Runtime = &nanookv1.RuntimeSpec{
+		Composed: nanookv1.ComposedRuntimeSpec{
+			Dist: &nanookv1.ImageSpec{
 				Repository: composedDistRepository,
 				Tag:        composedDistTag,
 				PullPolicy: corev1.PullIfNotPresent,
@@ -1232,7 +1232,7 @@ func composedPolarsCluster(ns, name string, imageVolume bool) *computev1.PolarsC
 		},
 	}
 	if imageVolume {
-		cluster.Spec.Runtime.Composed.ImageVolume = &computev1.ImageVolumeSpec{Enabled: true}
+		cluster.Spec.Runtime.Composed.ImageVolume = &nanookv1.ImageVolumeSpec{Enabled: true}
 	}
 	cluster.Spec.Scheduler.PodTemplate = &corev1.PodTemplateSpec{
 		Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "scheduler"}}},
@@ -1241,7 +1241,7 @@ func composedPolarsCluster(ns, name string, imageVolume bool) *computev1.PolarsC
 	return cluster
 }
 
-func mustMarshalManifest(cluster *computev1.PolarsCluster) string {
+func mustMarshalManifest(cluster *nanookv1.PolarsCluster) string {
 	out, err := yaml.Marshal(cluster)
 	if err != nil {
 		panic(err)
@@ -1249,18 +1249,18 @@ func mustMarshalManifest(cluster *computev1.PolarsCluster) string {
 	return string(out)
 }
 
-func newPolarsCluster(ns, name string) *computev1.PolarsCluster {
-	return &computev1.PolarsCluster{
+func newPolarsCluster(ns, name string) *nanookv1.PolarsCluster {
+	return &nanookv1.PolarsCluster{
 		TypeMeta: metav1.TypeMeta{
-			APIVersion: computev1.GroupVersion.String(),
+			APIVersion: nanookv1.GroupVersion.String(),
 			Kind:       "PolarsCluster",
 		},
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
 	}
 }
 
-func fieldRefValue(fieldPath string) computev1.ValueOrSource {
-	return computev1.ValueOrSource{
+func fieldRefValue(fieldPath string) nanookv1.ValueOrSource {
+	return nanookv1.ValueOrSource{
 		ValueFrom: &corev1.EnvVarSource{
 			FieldRef: &corev1.ObjectFieldSelector{FieldPath: fieldPath},
 		},
@@ -1289,20 +1289,20 @@ func busyboxPodTemplate(containerName string) corev1.PodTemplateSpec {
 	}
 }
 
-func busyboxPolarsCluster(ns, name string, replicas int32) *computev1.PolarsCluster {
+func busyboxPolarsCluster(ns, name string, replicas int32) *nanookv1.PolarsCluster {
 	cluster := newPolarsCluster(ns, name)
-	cluster.Spec = computev1.PolarsClusterSpec{
-		License: computev1.LicenseSpec{
-			OnPrem: &computev1.LicenseOnPremSpec{
+	cluster.Spec = nanookv1.PolarsClusterSpec{
+		License: nanookv1.LicenseSpec{
+			OnPrem: &nanookv1.LicenseOnPremSpec{
 				ClientID:     fieldRefValue("metadata.name"),
 				ClientSecret: fieldRefValue("metadata.name"),
 				WorkspaceID:  fieldRefValue("metadata.name"),
 			},
 		},
-		Scheduler: &computev1.SchedulerSpec{
+		Scheduler: &nanookv1.SchedulerSpec{
 			PodTemplate: ptr.To(busyboxPodTemplate("scheduler")),
 		},
-		WorkerPool: computev1.WorkerPoolDeclaration{
+		WorkerPool: nanookv1.WorkerPoolDeclaration{
 			PodTemplate: ptr.To(busyboxPodTemplate("worker")),
 			Replicas:    replicas,
 		},
@@ -1314,13 +1314,13 @@ func polarsClusterManifest(ns, name string, poolReplicas int) string {
 	cluster := busyboxPolarsCluster(ns, name, int32(poolReplicas))
 	cluster.Spec.Version = "0.8.4"
 	cluster.Spec.WorkerPool.MinReplicas = ptr.To[int32](0)
-	cluster.Spec.WorkersPerQuery = &computev1.WorkersPerQuerySpec{Default: ptr.To[int32](1)}
-	cluster.Spec.AnonymousResults = &computev1.AnonymousResultsSpec{
-		S3: &computev1.AnonymousResultsS3Spec{Endpoint: anonymousResultsS3Endpoint},
+	cluster.Spec.WorkersPerQuery = &nanookv1.WorkersPerQuerySpec{Default: ptr.To[int32](1)}
+	cluster.Spec.AnonymousResults = &nanookv1.AnonymousResultsSpec{
+		S3: &nanookv1.AnonymousResultsS3Spec{Endpoint: anonymousResultsS3Endpoint},
 	}
-	cluster.Spec.Checkpoint = &computev1.CheckpointSpec{
-		Data: computev1.CheckpointDataSpec{
-			S3: &computev1.CheckpointS3Spec{Endpoint: checkpointDataS3Endpoint},
+	cluster.Spec.Checkpoint = &nanookv1.CheckpointSpec{
+		Data: nanookv1.CheckpointDataSpec{
+			S3: &nanookv1.CheckpointS3Spec{Endpoint: checkpointDataS3Endpoint},
 		},
 	}
 	return mustMarshalManifest(cluster)
@@ -1328,16 +1328,16 @@ func polarsClusterManifest(ns, name string, poolReplicas int) string {
 
 func serviceAccountPolarsClusterManifest(ns, name string) string {
 	cluster := busyboxPolarsCluster(ns, name, 1)
-	cluster.Spec.Scheduler.ServiceAccount = &computev1.ServiceAccountSpec{Create: true}
-	cluster.Spec.WorkerPool.ServiceAccount = &computev1.ServiceAccountSpec{Name: existingWorkerServiceAccountName}
+	cluster.Spec.Scheduler.ServiceAccount = &nanookv1.ServiceAccountSpec{Create: true}
+	cluster.Spec.WorkerPool.ServiceAccount = &nanookv1.ServiceAccountSpec{Name: existingWorkerServiceAccountName}
 	return mustMarshalManifest(cluster)
 }
 
 func routedPolarsClusterManifest(ns, name string) string {
 	cluster := busyboxPolarsCluster(ns, name, 1)
-	route := func(hostname string) *computev1.ExposedServiceConfig {
-		return &computev1.ExposedServiceConfig{
-			Route: &computev1.RouteSpec{
+	route := func(hostname string) *nanookv1.ExposedServiceConfig {
+		return &nanookv1.ExposedServiceConfig{
+			Route: &nanookv1.RouteSpec{
 				ParentRefs: []gatewayv1.ParentReference{{
 					Name:        "compute",
 					Namespace:   ptr.To(gatewayv1.Namespace("gateway-system")),
@@ -1347,7 +1347,7 @@ func routedPolarsClusterManifest(ns, name string) string {
 			},
 		}
 	}
-	cluster.Spec.Scheduler.Services = &computev1.SchedulerServicesSpec{
+	cluster.Spec.Scheduler.Services = &nanookv1.SchedulerServicesSpec{
 		Scheduler:   route(name + "-scheduler.example.com"),
 		Observatory: route(name + "-observatory.example.com"),
 	}
@@ -1364,34 +1364,34 @@ func realImagePolarsClusterManifest(ns, name string) string {
 // version is below.
 func realImageAutoscalingPolarsClusterManifest(ns, name string) string {
 	cluster := realImagePolarsCluster(ns, name)
-	cluster.Spec.Version = computev1.LatestVersion
+	cluster.Spec.Version = nanookv1.LatestVersion
 	cluster.Spec.WorkerPool.Replicas = 0
 	cluster.Spec.WorkerPool.MinReplicas = ptr.To[int32](0)
 	cluster.Spec.WorkerPool.MaxReplicas = ptr.To[int32](2)
-	cluster.Spec.WorkersPerQuery = &computev1.WorkersPerQuerySpec{Default: ptr.To[int32](1)}
+	cluster.Spec.WorkersPerQuery = &nanookv1.WorkersPerQuerySpec{Default: ptr.To[int32](1)}
 	return mustMarshalManifest(cluster)
 }
 
-func realImagePolarsCluster(ns, name string) *computev1.PolarsCluster {
+func realImagePolarsCluster(ns, name string) *nanookv1.PolarsCluster {
 	cluster := newPolarsCluster(ns, name)
-	cluster.Spec = computev1.PolarsClusterSpec{
+	cluster.Spec = nanookv1.PolarsClusterSpec{
 		AcceptEula: true,
-		License: computev1.LicenseSpec{
-			OnPremEnterprise: &computev1.LicenseOnPremEnterpriseSpec{
+		License: nanookv1.LicenseSpec{
+			OnPremEnterprise: &nanookv1.LicenseOnPremEnterpriseSpec{
 				SecretName:     realImageLicenseSecret,
 				SecretProperty: realImageLicenseSecretKey,
 			},
 		},
-		Runtime: &computev1.RuntimeSpec{
-			Composed: computev1.ComposedRuntimeSpec{
-				Dist: &computev1.ImageSpec{
+		Runtime: &nanookv1.RuntimeSpec{
+			Composed: nanookv1.ComposedRuntimeSpec{
+				Dist: &nanookv1.ImageSpec{
 					Repository: realImageRepository,
 					Tag:        realImageTag,
 					PullPolicy: corev1.PullNever,
 				},
 			},
 		},
-		WorkerPool: computev1.WorkerPoolDeclaration{
+		WorkerPool: nanookv1.WorkerPoolDeclaration{
 			Replicas: 1,
 		},
 	}

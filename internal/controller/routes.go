@@ -22,7 +22,7 @@ import (
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 	gwac "sigs.k8s.io/gateway-api/applyconfiguration/apis/v1"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 )
 
 const (
@@ -72,7 +72,7 @@ func (r *PolarsClusterReconciler) routesReadable() bool {
 func watchRoutes(mgr ctrl.Manager, c controller.Controller) (func() bool, error) {
 	routes := []client.Object{&gatewayv1.GRPCRoute{}, &gatewayv1.HTTPRoute{}}
 	for _, route := range routes {
-		owner := handler.EnqueueRequestForOwner(mgr.GetScheme(), mgr.GetRESTMapper(), &computev1.PolarsCluster{}, handler.OnlyControllerOwner())
+		owner := handler.EnqueueRequestForOwner(mgr.GetScheme(), mgr.GetRESTMapper(), &nanookv1.PolarsCluster{}, handler.OnlyControllerOwner())
 		if err := c.Watch(source.Kind(mgr.GetCache(), route, owner)); err != nil {
 			return nil, err
 		}
@@ -98,7 +98,7 @@ type routeTarget struct {
 	status *gatewayv1.RouteStatus
 	build  func(routeParts) runtime.ApplyConfiguration
 	port   gatewayv1.PortNumber
-	spec   *computev1.RouteSpec
+	spec   *nanookv1.RouteSpec
 }
 
 type routeParts struct {
@@ -108,7 +108,7 @@ type routeParts struct {
 	backend   gwac.BackendRefApplyConfiguration
 }
 
-func routeTargets(cluster *computev1.PolarsCluster) []routeTarget {
+func routeTargets(cluster *nanookv1.PolarsCluster) []routeTarget {
 	services := schedulerServices(cluster)
 
 	grpc := &gatewayv1.GRPCRoute{ObjectMeta: v1.ObjectMeta{Name: schedulerServiceName(cluster), Namespace: cluster.Namespace}}
@@ -154,7 +154,7 @@ func routeTargets(cluster *computev1.PolarsCluster) []routeTarget {
 	}
 }
 
-func routeSpec(config *computev1.ExposedServiceConfig) *computev1.RouteSpec {
+func routeSpec(config *nanookv1.ExposedServiceConfig) *nanookv1.RouteSpec {
 	if config == nil {
 		return nil
 	}
@@ -179,7 +179,7 @@ func (s *routesStatus) notReady(reason, message string) {
 	}
 }
 
-func (r *PolarsClusterReconciler) reconcileRoutes(ctx context.Context, cluster *computev1.PolarsCluster) (routesStatus, error) {
+func (r *PolarsClusterReconciler) reconcileRoutes(ctx context.Context, cluster *nanookv1.PolarsCluster) (routesStatus, error) {
 	unavailable := routesStatus{
 		requested:  true,
 		reason:     "GatewayAPIUnavailable",
@@ -230,7 +230,7 @@ func (r *PolarsClusterReconciler) reconcileRoutes(ctx context.Context, cluster *
 	return status, nil
 }
 
-func (r *PolarsClusterReconciler) applyRoute(ctx context.Context, cluster *computev1.PolarsCluster, target routeTarget) error {
+func (r *PolarsClusterReconciler) applyRoute(ctx context.Context, cluster *nanookv1.PolarsCluster, target routeTarget) error {
 	// Converted generically, so fields gateway-api adds to ParentReference
 	// carry over.
 	parentRefs, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&gatewayv1.CommonRouteSpec{ParentRefs: target.spec.ParentRefs})
@@ -260,7 +260,7 @@ func (r *PolarsClusterReconciler) applyRoute(ctx context.Context, cluster *compu
 }
 
 // deleteOwned deletes obj if it exists and cluster controls it.
-func (r *PolarsClusterReconciler) deleteOwned(ctx context.Context, cluster *computev1.PolarsCluster, obj client.Object) error {
+func (r *PolarsClusterReconciler) deleteOwned(ctx context.Context, cluster *nanookv1.PolarsCluster, obj client.Object) error {
 	if err := r.Get(ctx, client.ObjectKeyFromObject(obj), obj); err != nil {
 		return client.IgnoreNotFound(err)
 	}

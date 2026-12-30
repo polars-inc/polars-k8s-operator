@@ -8,7 +8,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	utilversion "k8s.io/apimachinery/pkg/util/version"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 )
 
 const (
@@ -37,7 +37,7 @@ const (
 
 // resolveClusterID returns the configured cluster ID or the
 // "<namespace>/<name>" default.
-func resolveClusterID(cluster *computev1.PolarsCluster) string {
+func resolveClusterID(cluster *nanookv1.PolarsCluster) string {
 	if cluster.Spec.ClusterID != "" {
 		return cluster.Spec.ClusterID
 	}
@@ -45,7 +45,7 @@ func resolveClusterID(cluster *computev1.PolarsCluster) string {
 }
 
 // resolveLogLevel returns the configured log level, defaulting to "info".
-func resolveLogLevel(cluster *computev1.PolarsCluster) string {
+func resolveLogLevel(cluster *nanookv1.PolarsCluster) string {
 	if cluster.Spec.LogLevel != nil {
 		return string(*cluster.Spec.LogLevel)
 	}
@@ -55,14 +55,14 @@ func resolveLogLevel(cluster *computev1.PolarsCluster) string {
 // hostMetricsDisabled reports whether host metrics collection was explicitly
 // disabled. Mirrors the chart's disableHostMetrics: absent means enabled, and
 // the env var this drives is only ever set to signal "disabled".
-func hostMetricsDisabled(cluster *computev1.PolarsCluster) bool {
+func hostMetricsDisabled(cluster *nanookv1.PolarsCluster) bool {
 	hm := cluster.Spec.HostMetrics
 	return hm != nil && !hm.Enabled
 }
 
 // distTag returns the composed runtime's dist tag, falling back to
 // spec.version, or "" when no runtime is configured.
-func distTag(cluster *computev1.PolarsCluster) string {
+func distTag(cluster *nanookv1.PolarsCluster) string {
 	if cluster.Spec.Runtime == nil {
 		return ""
 	}
@@ -95,7 +95,7 @@ var minOOMKillThresholdVersion = utilversion.MustParseSemantic("0.9.0")
 
 var minNanookEnvPrefixVersion = utilversion.MustParseSemantic("0.10.0")
 
-func cubletEnvPrefix(cluster *computev1.PolarsCluster) string {
+func cubletEnvPrefix(cluster *nanookv1.PolarsCluster) string {
 	if versionAtLeast(cluster, minNanookEnvPrefixVersion) {
 		return "NANOOK"
 	}
@@ -104,8 +104,8 @@ func cubletEnvPrefix(cluster *computev1.PolarsCluster) string {
 
 // parseClusterVersion parses spec.version, returning nil when it is unset or
 // "latest".
-func parseClusterVersion(cluster *computev1.PolarsCluster) (*utilversion.Version, error) {
-	if cluster.Spec.Version == "" || cluster.Spec.Version == computev1.LatestVersion {
+func parseClusterVersion(cluster *nanookv1.PolarsCluster) (*utilversion.Version, error) {
+	if cluster.Spec.Version == "" || cluster.Spec.Version == nanookv1.LatestVersion {
 		return nil, nil
 	}
 	v, err := utilversion.ParseSemantic(cluster.Spec.Version)
@@ -118,7 +118,7 @@ func parseClusterVersion(cluster *computev1.PolarsCluster) (*utilversion.Version
 // versionAtLeast reports whether spec.version is at least minVersion. An
 // unset or "latest" version counts as the newest release. An unparseable one
 // also returns true; the reconciler rejects it before building pods.
-func versionAtLeast(cluster *computev1.PolarsCluster, minVersion *utilversion.Version) bool {
+func versionAtLeast(cluster *nanookv1.PolarsCluster, minVersion *utilversion.Version) bool {
 	v, err := parseClusterVersion(cluster)
 	return err != nil || v == nil || v.AtLeast(minVersion)
 }
@@ -126,7 +126,7 @@ func versionAtLeast(cluster *computev1.PolarsCluster, minVersion *utilversion.Ve
 // clusterVersion parses spec.version and enforces the supported minimum,
 // returning nil when the version is unset. The schema validates the format
 // at admission; this also covers objects admitted under an older schema.
-func clusterVersion(cluster *computev1.PolarsCluster) (*utilversion.Version, error) {
+func clusterVersion(cluster *nanookv1.PolarsCluster) (*utilversion.Version, error) {
 	v, err := parseClusterVersion(cluster)
 	if v == nil || err != nil {
 		return nil, err
@@ -147,7 +147,7 @@ func clusterVersion(cluster *computev1.PolarsCluster) (*utilversion.Version, err
 }
 
 // standardLabels returns the app.kubernetes.io labels set on every managed object.
-func standardLabels(cluster *computev1.PolarsCluster, component string) map[string]string {
+func standardLabels(cluster *nanookv1.PolarsCluster, component string) map[string]string {
 	labels := map[string]string{
 		"app.kubernetes.io/name":       appName,
 		"app.kubernetes.io/instance":   cluster.Name,
@@ -161,7 +161,7 @@ func standardLabels(cluster *computev1.PolarsCluster, component string) map[stri
 }
 
 // applyPodLabels adds the selector and app.kubernetes.io labels to pod.
-func applyPodLabels(pod *corev1.Pod, cluster *computev1.PolarsCluster, component string) {
+func applyPodLabels(pod *corev1.Pod, cluster *nanookv1.PolarsCluster, component string) {
 	if pod.Labels == nil {
 		pod.Labels = map[string]string{}
 	}
@@ -173,7 +173,7 @@ func applyPodLabels(pod *corev1.Pod, cluster *computev1.PolarsCluster, component
 // composedRuntimeConfig builds the init containers, main-container overrides,
 // env, and volumes for the composed runtime; zero values when no runtime is
 // configured.
-func composedRuntimeConfig(cluster *computev1.PolarsCluster) (initContainers []corev1.Container, container corev1.Container, env []corev1.EnvVar, volumes []corev1.Volume, mounts []corev1.VolumeMount) {
+func composedRuntimeConfig(cluster *nanookv1.PolarsCluster) (initContainers []corev1.Container, container corev1.Container, env []corev1.EnvVar, volumes []corev1.Volume, mounts []corev1.VolumeMount) {
 	if cluster.Spec.Runtime == nil {
 		return nil, corev1.Container{}, nil, nil, nil
 	}
@@ -276,7 +276,7 @@ func composedRuntimeConfig(cluster *computev1.PolarsCluster) (initContainers []c
 }
 
 // enterpriseLicenseConfig returns the Secret volume + mount for the enterprise license file.
-func enterpriseLicenseConfig(cluster *computev1.PolarsCluster) ([]corev1.Volume, []corev1.VolumeMount) {
+func enterpriseLicenseConfig(cluster *nanookv1.PolarsCluster) ([]corev1.Volume, []corev1.VolumeMount) {
 	enterprise := cluster.Spec.License.OnPremEnterprise
 	if enterprise == nil {
 		return nil, nil
@@ -323,27 +323,27 @@ func defaultWorkerReadinessProbe(port int32) *corev1.Probe {
 }
 
 // checkpointPeriod returns the checkpoint period, defaulting to 20m.
-func checkpointPeriod(checkpointSpec computev1.CheckpointSpec) string {
+func checkpointPeriod(checkpointSpec nanookv1.CheckpointSpec) string {
 	if checkpointSpec.Period != nil {
 		return checkpointSpec.Period.Duration.String()
 	}
 	return defaultCheckpointPeriod
 }
 
-func schedulerServiceName(cluster *computev1.PolarsCluster) string {
+func schedulerServiceName(cluster *nanookv1.PolarsCluster) string {
 	return fmt.Sprintf("%s-scheduler", cluster.Name)
 }
 
-func schedulerInternalServiceName(cluster *computev1.PolarsCluster) string {
+func schedulerInternalServiceName(cluster *nanookv1.PolarsCluster) string {
 	return fmt.Sprintf("%s-scheduler-internal", cluster.Name)
 }
 
-func observatoryServiceName(cluster *computev1.PolarsCluster) string {
+func observatoryServiceName(cluster *nanookv1.PolarsCluster) string {
 	return fmt.Sprintf("%s-observatory", cluster.Name)
 }
 
 // pvcRefVolume builds a volume backed by the referenced claim.
-func pvcRefVolume(name string, ref *computev1.PersistentVolumeClaimRef) corev1.Volume {
+func pvcRefVolume(name string, ref *nanookv1.PersistentVolumeClaimRef) corev1.Volume {
 	return corev1.Volume{
 		Name: name,
 		VolumeSource: corev1.VolumeSource{

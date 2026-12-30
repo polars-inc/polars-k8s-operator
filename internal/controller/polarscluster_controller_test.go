@@ -21,7 +21,7 @@ import (
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 )
 
 const (
@@ -35,17 +35,17 @@ const (
 )
 
 // testLicenseSpec passes admission; no test creates the Secret it names.
-var testLicenseSpec = computev1.LicenseSpec{
-	OnPrem: &computev1.LicenseOnPremSpec{
-		ClientID: computev1.ValueOrSource{ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
+var testLicenseSpec = nanookv1.LicenseSpec{
+	OnPrem: &nanookv1.LicenseOnPremSpec{
+		ClientID: nanookv1.ValueOrSource{ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
 			LocalObjectReference: corev1.LocalObjectReference{Name: licenseSecretName},
 			Key:                  testClientIDKey,
 		}}},
-		ClientSecret: computev1.ValueOrSource{ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
+		ClientSecret: nanookv1.ValueOrSource{ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
 			LocalObjectReference: corev1.LocalObjectReference{Name: licenseSecretName},
 			Key:                  testClientSecretKey,
 		}}},
-		WorkspaceID: computev1.ValueOrSource{ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
+		WorkspaceID: nanookv1.ValueOrSource{ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
 			LocalObjectReference: corev1.LocalObjectReference{Name: licenseSecretName},
 			Key:                  testWorkspaceIDKey,
 		}}},
@@ -65,20 +65,20 @@ var _ = Describe("PolarsCluster Controller", func() {
 			Name:      resourceName,
 			Namespace: resourceNamespace,
 		}
-		polarscluster := &computev1.PolarsCluster{}
+		polarscluster := &nanookv1.PolarsCluster{}
 
 		BeforeEach(func() {
 			By("creating the custom resource for the Kind PolarsCluster")
 			err := k8sClient.Get(ctx, typeNamespacedName, polarscluster)
 			if err != nil && apierrors.IsNotFound(err) {
-				resource := &computev1.PolarsCluster{
+				resource := &nanookv1.PolarsCluster{
 					ObjectMeta: metav1.ObjectMeta{
 						Name:      resourceName,
 						Namespace: resourceNamespace,
 					},
-					Spec: computev1.PolarsClusterSpec{
+					Spec: nanookv1.PolarsClusterSpec{
 						License: testLicenseSpec,
-						Scheduler: &computev1.SchedulerSpec{
+						Scheduler: &nanookv1.SchedulerSpec{
 							PodTemplate: &corev1.PodTemplateSpec{
 								ObjectMeta: metav1.ObjectMeta{
 									Annotations: map[string]string{"karpenter.sh/do-not-disrupt": "true"},
@@ -89,11 +89,11 @@ var _ = Describe("PolarsCluster Controller", func() {
 									},
 								},
 							},
-							Services: &computev1.SchedulerServicesSpec{
-								Internal: &computev1.ServiceConfig{ClusterIP: corev1.ClusterIPNone},
+							Services: &nanookv1.SchedulerServicesSpec{
+								Internal: &nanookv1.ServiceConfig{ClusterIP: corev1.ClusterIPNone},
 							},
 						},
-						WorkerPool: computev1.WorkerPoolDeclaration{
+						WorkerPool: nanookv1.WorkerPoolDeclaration{
 							PodTemplate: &corev1.PodTemplateSpec{
 								Spec: corev1.PodSpec{
 									Containers: []corev1.Container{
@@ -110,7 +110,7 @@ var _ = Describe("PolarsCluster Controller", func() {
 
 		AfterEach(func() {
 			// TODO(user): Cleanup logic after each test, like removing the resource instance.
-			resource := &computev1.PolarsCluster{}
+			resource := &nanookv1.PolarsCluster{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
 
@@ -172,11 +172,11 @@ var _ = Describe("PolarsCluster Controller", func() {
 var _ = Describe("PolarsCluster validation", func() {
 	It("should default version to the operator's default release", func() {
 		ctx := context.Background()
-		cluster := &computev1.PolarsCluster{
+		cluster := &nanookv1.PolarsCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: "validation-version-default", Namespace: validationNamespace},
-			Spec: computev1.PolarsClusterSpec{
+			Spec: nanookv1.PolarsClusterSpec{
 				License: testLicenseSpec,
-				WorkerPool: computev1.WorkerPoolDeclaration{
+				WorkerPool: nanookv1.WorkerPoolDeclaration{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
 					},
@@ -187,21 +187,21 @@ var _ = Describe("PolarsCluster validation", func() {
 		Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
 		defer func() { _ = k8sClient.Delete(ctx, cluster) }()
 
-		Expect(cluster.Spec.Version).To(Equal(computev1.DefaultVersion),
+		Expect(cluster.Spec.Version).To(Equal(nanookv1.DefaultVersion),
 			"the API server should stamp the default into the spec")
 	})
 
 	It("should mark a cluster below the supported minimum version not Ready", func() {
 		ctx := context.Background()
 		name := types.NamespacedName{Name: "validation-version-minimum", Namespace: validationNamespace}
-		cluster := &computev1.PolarsCluster{
+		cluster := &nanookv1.PolarsCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: name.Name, Namespace: name.Namespace},
-			Spec: computev1.PolarsClusterSpec{
+			Spec: nanookv1.PolarsClusterSpec{
 				// Semver-valid, so it passes admission; only the controller
 				// enforces the minimum.
 				Version: "0.5.0",
 				License: testLicenseSpec,
-				WorkerPool: computev1.WorkerPoolDeclaration{
+				WorkerPool: nanookv1.WorkerPoolDeclaration{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
 					},
@@ -230,12 +230,12 @@ var _ = Describe("PolarsCluster validation", func() {
 	})
 
 	It("should reject a non-semver version other than latest", func() {
-		cluster := &computev1.PolarsCluster{
+		cluster := &nanookv1.PolarsCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: "validation-version", Namespace: validationNamespace},
-			Spec: computev1.PolarsClusterSpec{
+			Spec: nanookv1.PolarsClusterSpec{
 				Version: "nightly",
 				License: testLicenseSpec,
-				WorkerPool: computev1.WorkerPoolDeclaration{
+				WorkerPool: nanookv1.WorkerPoolDeclaration{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
 					},
@@ -248,22 +248,22 @@ var _ = Describe("PolarsCluster validation", func() {
 		Expect(err).To(HaveOccurred())
 		Expect(err.Error()).To(ContainSubstring("spec.version"))
 
-		cluster.Spec.Version = computev1.LatestVersion
+		cluster.Spec.Version = nanookv1.LatestVersion
 		Expect(k8sClient.Create(context.Background(), cluster)).To(Succeed())
 		_ = k8sClient.Delete(context.Background(), cluster)
 	})
 	It("should accept a non-negative outOfCore.memoryBudgetFraction and keep it exact through the API server", func() {
 		ctx := context.Background()
-		newCluster := func(name string, fraction float64) *computev1.PolarsCluster {
-			return &computev1.PolarsCluster{
+		newCluster := func(name string, fraction float64) *nanookv1.PolarsCluster {
+			return &nanookv1.PolarsCluster{
 				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: validationNamespace},
-				Spec: computev1.PolarsClusterSpec{
+				Spec: nanookv1.PolarsClusterSpec{
 					License: testLicenseSpec,
-					WorkerPool: computev1.WorkerPoolDeclaration{
+					WorkerPool: nanookv1.WorkerPoolDeclaration{
 						PodTemplate: &corev1.PodTemplateSpec{
 							Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
 						},
-						OutOfCore: &computev1.OutOfCoreSpec{MemoryBudgetFraction: &fraction},
+						OutOfCore: &nanookv1.OutOfCoreSpec{MemoryBudgetFraction: &fraction},
 					},
 				},
 			}
@@ -279,7 +279,7 @@ var _ = Describe("PolarsCluster validation", func() {
 			Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
 			defer func() { _ = k8sClient.Delete(ctx, cluster) }()
 
-			stored := &computev1.PolarsCluster{}
+			stored := &nanookv1.PolarsCluster{}
 			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(cluster), stored)).To(Succeed())
 			Expect(*stored.Spec.WorkerPool.OutOfCore.MemoryBudgetFraction).To(Equal(fraction))
 
@@ -301,12 +301,12 @@ var _ = Describe("PolarsCluster spec-error handling", func() {
 	It("should mark an empty scheduler podTemplate not Ready without returning an error", func() {
 		ctx := context.Background()
 		name := types.NamespacedName{Name: "spec-error-scheduler", Namespace: validationNamespace}
-		cluster := &computev1.PolarsCluster{
+		cluster := &nanookv1.PolarsCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: name.Name, Namespace: name.Namespace},
-			Spec: computev1.PolarsClusterSpec{
+			Spec: nanookv1.PolarsClusterSpec{
 				License:   testLicenseSpec,
-				Scheduler: &computev1.SchedulerSpec{},
-				WorkerPool: computev1.WorkerPoolDeclaration{
+				Scheduler: &nanookv1.SchedulerSpec{},
+				WorkerPool: nanookv1.WorkerPoolDeclaration{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
 					},
@@ -336,16 +336,16 @@ var _ = Describe("PolarsCluster spec-error handling", func() {
 	It("should mark an empty worker podTemplate not Ready without returning an error", func() {
 		ctx := context.Background()
 		name := types.NamespacedName{Name: "spec-error-worker", Namespace: validationNamespace}
-		cluster := &computev1.PolarsCluster{
+		cluster := &nanookv1.PolarsCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: name.Name, Namespace: name.Namespace},
-			Spec: computev1.PolarsClusterSpec{
+			Spec: nanookv1.PolarsClusterSpec{
 				License: testLicenseSpec,
-				Scheduler: &computev1.SchedulerSpec{
+				Scheduler: &nanookv1.SchedulerSpec{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentScheduler, Image: testStandInImage}}},
 					},
 				},
-				WorkerPool: computev1.WorkerPoolDeclaration{},
+				WorkerPool: nanookv1.WorkerPoolDeclaration{},
 			},
 		}
 		Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
@@ -376,16 +376,16 @@ var _ = Describe("PolarsCluster spec-error handling", func() {
 		// with a genuine IsInvalid — not a synthetic/mocked one.
 		longName := strings.Repeat("a", 50)
 		name := types.NamespacedName{Name: longName, Namespace: validationNamespace}
-		cluster := &computev1.PolarsCluster{
+		cluster := &nanookv1.PolarsCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: longName, Namespace: validationNamespace},
-			Spec: computev1.PolarsClusterSpec{
+			Spec: nanookv1.PolarsClusterSpec{
 				License: testLicenseSpec,
-				Scheduler: &computev1.SchedulerSpec{
+				Scheduler: &nanookv1.SchedulerSpec{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentScheduler, Image: testStandInImage}}},
 					},
 				},
-				WorkerPool: computev1.WorkerPoolDeclaration{
+				WorkerPool: nanookv1.WorkerPoolDeclaration{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
 					},
@@ -417,11 +417,11 @@ var _ = Describe("PolarsCluster spec-error handling", func() {
 	It("should record and requeue a pod create that admission rejects as Forbidden", func() {
 		ctx := context.Background()
 		name := types.NamespacedName{Name: "forbidden-retry", Namespace: validationNamespace}
-		cluster := &computev1.PolarsCluster{
+		cluster := &nanookv1.PolarsCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: name.Name, Namespace: name.Namespace},
-			Spec: computev1.PolarsClusterSpec{
+			Spec: nanookv1.PolarsClusterSpec{
 				License: testLicenseSpec,
-				Scheduler: &computev1.SchedulerSpec{
+				Scheduler: &nanookv1.SchedulerSpec{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentScheduler, Image: testStandInImage}}},
 					},
@@ -457,16 +457,16 @@ var _ = Describe("PolarsCluster spec-error handling", func() {
 	It("should emit a Normal event on the not-Ready to Ready transition, and a Warning event with a diagnostic message on the reverse", func() {
 		ctx := context.Background()
 		name := types.NamespacedName{Name: "spec-error-ready-transition", Namespace: validationNamespace}
-		cluster := &computev1.PolarsCluster{
+		cluster := &nanookv1.PolarsCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: name.Name, Namespace: name.Namespace},
-			Spec: computev1.PolarsClusterSpec{
+			Spec: nanookv1.PolarsClusterSpec{
 				License: testLicenseSpec,
-				Scheduler: &computev1.SchedulerSpec{
+				Scheduler: &nanookv1.SchedulerSpec{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentScheduler, Image: testStandInImage}}},
 					},
 				},
-				WorkerPool: computev1.WorkerPoolDeclaration{
+				WorkerPool: nanookv1.WorkerPoolDeclaration{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
 					},
@@ -559,24 +559,24 @@ var _ = Describe("PolarsCluster lifecycle events", func() {
 	It("should record events for pod creation, scale-down, and stopped-pod replacement", func() {
 		ctx := context.Background()
 		name := types.NamespacedName{Name: "lifecycle-events", Namespace: validationNamespace}
-		cluster := &computev1.PolarsCluster{
+		cluster := &nanookv1.PolarsCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: name.Name, Namespace: name.Namespace},
-			Spec: computev1.PolarsClusterSpec{
+			Spec: nanookv1.PolarsClusterSpec{
 				License: testLicenseSpec,
-				Scheduler: &computev1.SchedulerSpec{
+				Scheduler: &nanookv1.SchedulerSpec{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentScheduler, Image: testStandInImage}}},
 					},
 				},
-				WorkerPool: computev1.WorkerPoolDeclaration{
+				WorkerPool: nanookv1.WorkerPoolDeclaration{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
 					},
 					Replicas:    2,
 					MinReplicas: ptr.To[int32](0),
 				},
-				WorkersPerQuery: &computev1.WorkersPerQuerySpec{Default: ptr.To[int32](1)},
-				Version:         computev1.LatestVersion,
+				WorkersPerQuery: &nanookv1.WorkersPerQuerySpec{Default: ptr.To[int32](1)},
+				Version:         nanookv1.LatestVersion,
 			},
 		}
 		Expect(k8sClient.Create(ctx, cluster)).To(Succeed())
@@ -655,17 +655,17 @@ var _ = Describe("PolarsCluster recreated with the same name", func() {
 	It("should leave the deleted cluster's pods alone and wait until they're gone", func() {
 		ctx := context.Background()
 		name := types.NamespacedName{Name: "recreated", Namespace: validationNamespace}
-		newCluster := func() *computev1.PolarsCluster {
-			return &computev1.PolarsCluster{
+		newCluster := func() *nanookv1.PolarsCluster {
+			return &nanookv1.PolarsCluster{
 				ObjectMeta: metav1.ObjectMeta{Name: name.Name, Namespace: name.Namespace},
-				Spec: computev1.PolarsClusterSpec{
+				Spec: nanookv1.PolarsClusterSpec{
 					License: testLicenseSpec,
-					Scheduler: &computev1.SchedulerSpec{
+					Scheduler: &nanookv1.SchedulerSpec{
 						PodTemplate: &corev1.PodTemplateSpec{
 							Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentScheduler, Image: testStandInImage}}},
 						},
 					},
-					WorkerPool: computev1.WorkerPoolDeclaration{
+					WorkerPool: nanookv1.WorkerPoolDeclaration{
 						PodTemplate: &corev1.PodTemplateSpec{
 							Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
 						},
@@ -722,18 +722,18 @@ var _ = Describe("PolarsCluster ServiceAccount reconciliation", func() {
 	It("should create and own the ServiceAccount when create is true", func() {
 		ctx := context.Background()
 		name := types.NamespacedName{Name: "sa-create", Namespace: validationNamespace}
-		cluster := &computev1.PolarsCluster{
+		cluster := &nanookv1.PolarsCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: name.Name, Namespace: name.Namespace},
-			Spec: computev1.PolarsClusterSpec{
+			Spec: nanookv1.PolarsClusterSpec{
 				License: testLicenseSpec,
-				Scheduler: &computev1.SchedulerSpec{
-					ServiceAccount: &computev1.ServiceAccountSpec{Create: true},
+				Scheduler: &nanookv1.SchedulerSpec{
+					ServiceAccount: &nanookv1.ServiceAccountSpec{Create: true},
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentScheduler, Image: testStandInImage}}},
 					},
 				},
-				WorkerPool: computev1.WorkerPoolDeclaration{
-					ServiceAccount: &computev1.ServiceAccountSpec{Create: true},
+				WorkerPool: nanookv1.WorkerPoolDeclaration{
+					ServiceAccount: &nanookv1.ServiceAccountSpec{Create: true},
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
 					},
@@ -759,16 +759,16 @@ var _ = Describe("PolarsCluster ServiceAccount reconciliation", func() {
 	It("should not create a ServiceAccount when unset", func() {
 		ctx := context.Background()
 		name := types.NamespacedName{Name: "sa-default", Namespace: validationNamespace}
-		cluster := &computev1.PolarsCluster{
+		cluster := &nanookv1.PolarsCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: name.Name, Namespace: name.Namespace},
-			Spec: computev1.PolarsClusterSpec{
+			Spec: nanookv1.PolarsClusterSpec{
 				License: testLicenseSpec,
-				Scheduler: &computev1.SchedulerSpec{
+				Scheduler: &nanookv1.SchedulerSpec{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentScheduler, Image: testStandInImage}}},
 					},
 				},
-				WorkerPool: computev1.WorkerPoolDeclaration{
+				WorkerPool: nanookv1.WorkerPoolDeclaration{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
 					},

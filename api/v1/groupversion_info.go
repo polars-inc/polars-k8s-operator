@@ -1,6 +1,6 @@
 // Package v1 contains API Schema definitions for the compute v1 API group.
 // +kubebuilder:object:generate=true
-// +groupName=compute.pola.rs
+// +groupName=nanook.polars.io
 package v1
 
 import (
@@ -12,7 +12,7 @@ import (
 var (
 	// SchemeGroupVersion is group version used to register these objects.
 	// This name is used by applyconfiguration generators (e.g. controller-gen).
-	SchemeGroupVersion = schema.GroupVersion{Group: "compute.pola.rs", Version: "v1"}
+	SchemeGroupVersion = schema.GroupVersion{Group: "nanook.polars.io", Version: "v1"}
 
 	// GroupVersion is an alias for SchemeGroupVersion, for backward compatibility.
 	GroupVersion = SchemeGroupVersion

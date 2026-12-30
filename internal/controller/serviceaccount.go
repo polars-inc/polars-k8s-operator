@@ -10,7 +10,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 )
 
 // defaultServiceAccountName is the namespace's default ServiceAccount, used
@@ -21,44 +21,44 @@ const defaultServiceAccountName = "default"
 // nil when scheduler or serviceAccount is unset. An autoscaling scheduler
 // gets its own ServiceAccount by default, so the workers, which run as the
 // namespace's default one, don't share its access to the PolarsCluster.
-func schedulerServiceAccountSpec(cluster *computev1.PolarsCluster) *computev1.ServiceAccountSpec {
+func schedulerServiceAccountSpec(cluster *nanookv1.PolarsCluster) *nanookv1.ServiceAccountSpec {
 	if s := cluster.Spec.Scheduler; s != nil && s.ServiceAccount != nil {
 		return s.ServiceAccount
 	}
 	if autoscalingEnabled(cluster) {
-		return &computev1.ServiceAccountSpec{Create: true}
+		return &nanookv1.ServiceAccountSpec{Create: true}
 	}
 	return nil
 }
 
 // workerServiceAccountSpec returns the worker pool's ServiceAccountSpec, or
 // nil when unset.
-func workerServiceAccountSpec(cluster *computev1.PolarsCluster) *computev1.ServiceAccountSpec {
+func workerServiceAccountSpec(cluster *nanookv1.PolarsCluster) *nanookv1.ServiceAccountSpec {
 	return cluster.Spec.WorkerPool.ServiceAccount
 }
 
 // schedulerServiceAccountName is the default name the operator creates the
 // scheduler's ServiceAccount under when Create is true and Name is empty.
-func schedulerServiceAccountName(cluster *computev1.PolarsCluster) string {
+func schedulerServiceAccountName(cluster *nanookv1.PolarsCluster) string {
 	return fmt.Sprintf("%s-scheduler", cluster.Name)
 }
 
 // workerServiceAccountName is the default name the operator creates the
 // worker pool's ServiceAccount under when Create is true and Name is empty.
-func workerServiceAccountName(cluster *computev1.PolarsCluster) string {
+func workerServiceAccountName(cluster *nanookv1.PolarsCluster) string {
 	return fmt.Sprintf("%s-worker", cluster.Name)
 }
 
 // schedulerServiceAccount is the ServiceAccount the scheduler pod runs as,
 // and so the one its scaling RoleBinding names.
-func schedulerServiceAccount(cluster *computev1.PolarsCluster) string {
+func schedulerServiceAccount(cluster *nanookv1.PolarsCluster) string {
 	return resolveServiceAccountName(schedulerServiceAccountSpec(cluster), schedulerServiceAccountName(cluster))
 }
 
 // resolveServiceAccountName is the name a pod runs as: defaultName when spec
 // requests creation and Name is empty, "default" when reusing and Name is
 // empty, otherwise Name verbatim.
-func resolveServiceAccountName(spec *computev1.ServiceAccountSpec, defaultName string) string {
+func resolveServiceAccountName(spec *nanookv1.ServiceAccountSpec, defaultName string) string {
 	if spec == nil {
 		return defaultServiceAccountName
 	}
@@ -74,7 +74,7 @@ func resolveServiceAccountName(spec *computev1.ServiceAccountSpec, defaultName s
 // reconcileServiceAccount creates and owns the ServiceAccount when spec
 // requests it; a no-op (an existing ServiceAccount is left untouched)
 // otherwise.
-func (r *PolarsClusterReconciler) reconcileServiceAccount(ctx context.Context, cluster *computev1.PolarsCluster, component, name string, spec *computev1.ServiceAccountSpec) error {
+func (r *PolarsClusterReconciler) reconcileServiceAccount(ctx context.Context, cluster *nanookv1.PolarsCluster, component, name string, spec *nanookv1.ServiceAccountSpec) error {
 	if spec == nil || !spec.Create {
 		return nil
 	}
@@ -97,7 +97,7 @@ func (r *PolarsClusterReconciler) reconcileServiceAccount(ctx context.Context, c
 // reconcilePolarsClusterServiceAccounts ensures the scheduler's and worker
 // pool's ServiceAccounts exist when the cluster spec requests the operator
 // create them.
-func (r *PolarsClusterReconciler) reconcilePolarsClusterServiceAccounts(ctx context.Context, cluster *computev1.PolarsCluster) error {
+func (r *PolarsClusterReconciler) reconcilePolarsClusterServiceAccounts(ctx context.Context, cluster *nanookv1.PolarsCluster) error {
 	schedulerSpec := schedulerServiceAccountSpec(cluster)
 	schedulerName := schedulerServiceAccount(cluster)
 	if err := r.reconcileServiceAccount(ctx, cluster, componentScheduler, schedulerName, schedulerSpec); err != nil {

@@ -2,7 +2,7 @@
 # out-of-core spill files, or downloading remote files). It defaults to an
 # emptyDir; give it a dedicated ephemeral volume to prevent large queries
 # exhausting host disk, and size it for the data your largest queries spill.
-apiVersion: compute.pola.rs/v1
+apiVersion: nanook.polars.io/v1
 kind: PolarsCluster
 metadata:
   name: polars-temporary-data

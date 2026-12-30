@@ -3,7 +3,7 @@
 # and allow the plugins properly work.
 # More info: https://book.kubebuilder.io/reference/project-config.html
 cliVersion: 4.15.0
-domain: pola.rs
+domain: polars.io
 layout:
 - go.kubebuilder.io/v4
 projectName: polars-k8s-operator
@@ -13,8 +13,8 @@ resources:
     crdVersion: v1
     namespaced: true
   controller: true
-  domain: pola.rs
-  group: compute
+  domain: polars.io
+  group: nanook
   kind: PolarsCluster
   path: github.com/polars-inc/polars-k8s-operator/api/v1
   version: v1

@@ -4,9 +4,9 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.21.0
-  name: polarsclusters.compute.pola.rs
+  name: polarsclusters.nanook.polars.io
 spec:
-  group: compute.pola.rs
+  group: nanook.polars.io
   names:
     kind: PolarsCluster
     listKind: PolarsClusterList

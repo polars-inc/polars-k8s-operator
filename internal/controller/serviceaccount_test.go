@@ -5,7 +5,7 @@ import (
 
 	. "github.com/onsi/gomega"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 )
 
 const (
@@ -16,15 +16,15 @@ const (
 func TestResolveServiceAccountName(t *testing.T) {
 	cases := []struct {
 		name        string
-		spec        *computev1.ServiceAccountSpec
+		spec        *nanookv1.ServiceAccountSpec
 		defaultName string
 		want        string
 	}{
 		{"nil spec defaults to \"default\"", nil, testCreateDefaultName, defaultServiceAccountName},
-		{"reuse with empty name defaults to \"default\"", &computev1.ServiceAccountSpec{Create: false}, testCreateDefaultName, defaultServiceAccountName},
-		{"reuse with explicit name", &computev1.ServiceAccountSpec{Create: false, Name: testExistingServiceAccountName}, testCreateDefaultName, testExistingServiceAccountName},
-		{"create with empty name uses defaultName", &computev1.ServiceAccountSpec{Create: true}, testCreateDefaultName, testCreateDefaultName},
-		{"create with explicit name overrides defaultName", &computev1.ServiceAccountSpec{Create: true, Name: "custom-sa"}, testCreateDefaultName, "custom-sa"},
+		{"reuse with empty name defaults to \"default\"", &nanookv1.ServiceAccountSpec{Create: false}, testCreateDefaultName, defaultServiceAccountName},
+		{"reuse with explicit name", &nanookv1.ServiceAccountSpec{Create: false, Name: testExistingServiceAccountName}, testCreateDefaultName, testExistingServiceAccountName},
+		{"create with empty name uses defaultName", &nanookv1.ServiceAccountSpec{Create: true}, testCreateDefaultName, testCreateDefaultName},
+		{"create with explicit name overrides defaultName", &nanookv1.ServiceAccountSpec{Create: true, Name: "custom-sa"}, testCreateDefaultName, "custom-sa"},
 	}
 
 	for _, tc := range cases {

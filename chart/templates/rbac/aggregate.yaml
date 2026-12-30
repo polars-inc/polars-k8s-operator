@@ -10,7 +10,7 @@ metadata:
     rbac.authorization.k8s.io/aggregate-to-admin: "true"
 rules:
 - apiGroups:
-  - compute.pola.rs
+  - nanook.polars.io
   resources:
   - polarsclusters
   - polarsclusters/status
@@ -29,7 +29,7 @@ metadata:
     rbac.authorization.k8s.io/aggregate-to-admin: "true"
 rules:
 - apiGroups:
-  - compute.pola.rs
+  - nanook.polars.io
   resources:
   - polarsclusters
   verbs:

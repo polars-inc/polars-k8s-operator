@@ -22,7 +22,7 @@ import (
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 	gwac "sigs.k8s.io/gateway-api/applyconfiguration/apis/v1"
 
-	computev1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
 )
 
 const testGatewayName = "compute"
@@ -43,29 +43,29 @@ var _ = Describe("PolarsCluster Gateway API routes", func() {
 		APIVersion: "v1", Kind: "ConfigMap", Name: "other", UID: "other-uid", Controller: ptr.To(true),
 	}}
 
-	routedCluster := func(name string) *computev1.PolarsCluster {
-		return &computev1.PolarsCluster{
+	routedCluster := func(name string) *nanookv1.PolarsCluster {
+		return &nanookv1.PolarsCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: validationNamespace},
-			Spec: computev1.PolarsClusterSpec{
+			Spec: nanookv1.PolarsClusterSpec{
 				AcceptEula: true,
-				License: computev1.LicenseSpec{
-					OnPremEnterprise: &computev1.LicenseOnPremEnterpriseSpec{SecretName: licenseSecretName, SecretProperty: "routes-license"},
+				License: nanookv1.LicenseSpec{
+					OnPremEnterprise: &nanookv1.LicenseOnPremEnterpriseSpec{SecretName: licenseSecretName, SecretProperty: "routes-license"},
 				},
-				Scheduler: &computev1.SchedulerSpec{
-					Services: &computev1.SchedulerServicesSpec{
-						Scheduler: &computev1.ExposedServiceConfig{
-							ServiceConfig: computev1.ServiceConfig{
+				Scheduler: &nanookv1.SchedulerSpec{
+					Services: &nanookv1.SchedulerServicesSpec{
+						Scheduler: &nanookv1.ExposedServiceConfig{
+							ServiceConfig: nanookv1.ServiceConfig{
 								Annotations: map[string]string{"example.com/service": "exposed"},
 							},
-							Route: &computev1.RouteSpec{
+							Route: &nanookv1.RouteSpec{
 								ParentRefs:  []gatewayv1.ParentReference{gateway},
 								Hostnames:   []gatewayv1.Hostname{gatewayv1.Hostname(name + "-scheduler.example.com")},
 								Labels:      map[string]string{"example.com/policy": "streaming"},
 								Annotations: map[string]string{"example.com/route": "grpc"},
 							},
 						},
-						Observatory: &computev1.ExposedServiceConfig{
-							Route: &computev1.RouteSpec{
+						Observatory: &nanookv1.ExposedServiceConfig{
+							Route: &nanookv1.RouteSpec{
 								ParentRefs: []gatewayv1.ParentReference{gateway},
 								Hostnames:  []gatewayv1.Hostname{gatewayv1.Hostname(name + "-observatory.example.com")},
 							},
@@ -75,7 +75,7 @@ var _ = Describe("PolarsCluster Gateway API routes", func() {
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentScheduler, Image: testStandInImage}}},
 					},
 				},
-				WorkerPool: computev1.WorkerPoolDeclaration{
+				WorkerPool: nanookv1.WorkerPoolDeclaration{
 					PodTemplate: &corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: componentWorker, Image: testStandInImage}}},
 					},
@@ -86,7 +86,7 @@ var _ = Describe("PolarsCluster Gateway API routes", func() {
 
 	routesSynced := func() bool { return true }
 
-	reconcileCluster := func(ctx context.Context, cluster *computev1.PolarsCluster, gatewayAPIInstalled bool) reconcile.Result {
+	reconcileCluster := func(ctx context.Context, cluster *nanookv1.PolarsCluster, gatewayAPIInstalled bool) reconcile.Result {
 		reconciler := &PolarsClusterReconciler{
 			Client:      k8sClient,
 			APIReader:   k8sClient,
@@ -105,7 +105,7 @@ var _ = Describe("PolarsCluster Gateway API routes", func() {
 		return result
 	}
 
-	expectRoutesReady := func(cluster *computev1.PolarsCluster, status metav1.ConditionStatus, reason string) *metav1.Condition {
+	expectRoutesReady := func(cluster *nanookv1.PolarsCluster, status metav1.ConditionStatus, reason string) *metav1.Condition {
 		cond := meta.FindStatusCondition(cluster.Status.Conditions, conditionRoutesReady)
 		Expect(cond).NotTo(BeNil())
 		Expect(cond.Status).To(Equal(status))
