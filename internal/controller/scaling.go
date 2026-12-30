@@ -8,7 +8,7 @@ import (
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	rbacv1ac "k8s.io/client-go/applyconfigurations/rbac/v1"
 
-	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
+	nanookv1 "github.com/polars-inc/polars-nanook-k8s-operator/api/v1"
 )
 
 // autoscalingEnabled reports whether the scheduler resizes the worker pool

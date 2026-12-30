@@ -2,14 +2,14 @@
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: {{ include "polars-k8s-operator.resourceName" (dict "suffix" "controller-manager" "context" $) }}
+  name: {{ include "polars-nanook-k8s-operator.resourceName" (dict "suffix" "controller-manager" "context" $) }}
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "polars-k8s-operator.labels" . | nindent 4 }}
+    {{- include "polars-nanook-k8s-operator.labels" . | nindent 4 }}
 spec:
   selector:
     matchLabels:
-      {{- include "polars-k8s-operator.selectorLabels" . | nindent 6 }}
+      {{- include "polars-nanook-k8s-operator.selectorLabels" . | nindent 6 }}
   {{- if hasKey .Values.podDisruptionBudget "maxUnavailable" }}
   maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
   {{- else }}

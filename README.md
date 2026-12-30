@@ -22,7 +22,7 @@ on Docker Hub. No build required.
 
 ```sh
 helm repo add polars-inc https://polars-inc.github.io/helm-charts
-helm install polars-k8s-operator polars-inc/polars-k8s-operator
+helm install polars-nanook-k8s-operator polars-inc/polars-nanook-k8s-operator
 ```
 
 By default the operator gets a ClusterRole and reconciles PolarsNanookClusters in every
@@ -37,11 +37,11 @@ creates a Prometheus Operator ServiceMonitor for them. See
 ### Using the YAML bundle
 
 ```sh
-kubectl apply --server-side -f https://github.com/polars-inc/polars-k8s-operator/releases/download/vX.Y.Z/install.yaml
+kubectl apply --server-side -f https://github.com/polars-inc/polars-nanook-k8s-operator/releases/download/vX.Y.Z/install.yaml
 ```
 
 `install.yaml` is the Helm chart rendered with its default values, plus the
-`polars-k8s-operator-system` Namespace. The CRD is too large for client-side
+`polars-nanook-k8s-operator-system` Namespace. The CRD is too large for client-side
 apply, hence `--server-side`. Each release also ships `crds.yaml` with only the
 CRD.
 
@@ -93,7 +93,7 @@ Building and running the operator from source, for working on the operator itsel
 Build and push your image:
 
 ```sh
-make docker-build docker-push IMG=<some-registry>/polars-k8s-operator:tag
+make docker-build docker-push IMG=<some-registry>/polars-nanook-k8s-operator:tag
 ```
 
 Install the CRDs:
@@ -105,7 +105,7 @@ make install
 Deploy the manager with the image you pushed:
 
 ```sh
-make deploy IMG=<some-registry>/polars-k8s-operator:tag
+make deploy IMG=<some-registry>/polars-nanook-k8s-operator:tag
 ```
 
 > **NOTE**: If you encounter RBAC errors, you may need to grant yourself cluster-admin

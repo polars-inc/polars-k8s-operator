@@ -6,8 +6,8 @@ cliVersion: 4.15.0
 domain: polars.io
 layout:
 - go.kubebuilder.io/v4
-projectName: polars-k8s-operator
-repo: github.com/polars-inc/polars-k8s-operator
+projectName: polars-nanook-k8s-operator
+repo: github.com/polars-inc/polars-nanook-k8s-operator
 resources:
 - api:
     crdVersion: v1
@@ -16,6 +16,6 @@ resources:
   domain: polars.io
   group: nanook
   kind: PolarsNanookCluster
-  path: github.com/polars-inc/polars-k8s-operator/api/v1
+  path: github.com/polars-inc/polars-nanook-k8s-operator/api/v1
   version: v1
 version: "3"

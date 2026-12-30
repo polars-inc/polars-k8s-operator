@@ -1,5 +1,5 @@
 apiVersion: v2
-name: polars-k8s-operator
+name: polars-nanook-k8s-operator
 description: Kubernetes operator for managing Polars Nanook clusters
 type: application
 

@@ -5,7 +5,7 @@
 {{- end }}
 {{- range $path, $_ := $crds }}
 {{- $crd := $.Files.Get $path | fromYaml }}
-{{- $labels := merge (include "polars-k8s-operator.labels" $ | fromYaml) (default (dict) $crd.metadata.labels) }}
+{{- $labels := merge (include "polars-nanook-k8s-operator.labels" $ | fromYaml) (default (dict) $crd.metadata.labels) }}
 {{- $_ := set $crd.metadata "labels" $labels }}
 {{- if $.Values.crds.keep }}
 {{- $annotations := merge (dict "helm.sh/resource-policy" "keep") (default (dict) $crd.metadata.annotations) }}

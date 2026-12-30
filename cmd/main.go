@@ -24,9 +24,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
-	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
-	"github.com/polars-inc/polars-k8s-operator/internal/controller"
-	"github.com/polars-inc/polars-k8s-operator/internal/telemetry"
+	nanookv1 "github.com/polars-inc/polars-nanook-k8s-operator/api/v1"
+	"github.com/polars-inc/polars-nanook-k8s-operator/internal/controller"
+	"github.com/polars-inc/polars-nanook-k8s-operator/internal/telemetry"
 	// +kubebuilder:scaffold:imports
 )
 

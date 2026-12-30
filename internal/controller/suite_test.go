@@ -18,8 +18,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
-	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
-	"github.com/polars-inc/polars-k8s-operator/test/utils"
+	nanookv1 "github.com/polars-inc/polars-nanook-k8s-operator/api/v1"
+	"github.com/polars-inc/polars-nanook-k8s-operator/test/utils"
 	// +kubebuilder:scaffold:imports
 )
 

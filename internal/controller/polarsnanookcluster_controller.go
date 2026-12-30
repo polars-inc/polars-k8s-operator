@@ -33,8 +33,8 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	nanookv1 "github.com/polars-inc/polars-k8s-operator/api/v1"
-	"github.com/polars-inc/polars-k8s-operator/internal/telemetry"
+	nanookv1 "github.com/polars-inc/polars-nanook-k8s-operator/api/v1"
+	"github.com/polars-inc/polars-nanook-k8s-operator/internal/telemetry"
 )
 
 const (

@@ -2,7 +2,7 @@ apiVersion: nanook.polars.io/v1
 kind: PolarsNanookCluster
 metadata:
   labels:
-    app.kubernetes.io/name: polars-k8s-operator
+    app.kubernetes.io/name: polars-nanook-k8s-operator
     app.kubernetes.io/managed-by: kustomize
   name: polars-autoscaling
 spec:

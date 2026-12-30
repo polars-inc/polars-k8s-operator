@@ -12,7 +12,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
-	"github.com/polars-inc/polars-k8s-operator/test/utils"
+	"github.com/polars-inc/polars-nanook-k8s-operator/test/utils"
 )
 
 var (
@@ -30,7 +30,7 @@ var (
 // To skip CertManager installation, set: CERT_MANAGER_INSTALL_SKIP=true
 func TestE2E(t *testing.T) {
 	RegisterFailHandler(Fail)
-	_, _ = fmt.Fprintf(GinkgoWriter, "Starting polars-k8s-operator e2e test suite\n")
+	_, _ = fmt.Fprintf(GinkgoWriter, "Starting polars-nanook-k8s-operator e2e test suite\n")
 
 	suiteConfig, reporterConfig := GinkgoConfiguration()
 	if suiteConfig.LabelFilter == "" {

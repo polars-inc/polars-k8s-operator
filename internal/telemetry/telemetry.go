@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	serviceName = "polars-k8s-operator"
-	scopeName   = "github.com/polars-inc/polars-k8s-operator"
+	serviceName = "polars-nanook-k8s-operator"
+	scopeName   = "github.com/polars-inc/polars-nanook-k8s-operator"
 )
 
 var version = "dev"
