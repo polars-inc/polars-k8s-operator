@@ -13,15 +13,15 @@ import (
 
 // DefaultVersion is the Polars on-premises release deployed when
 // spec.version is unset. Keep in sync with the +kubebuilder:default marker
-// on PolarsClusterSpec.Version.
+// on PolarsNanookClusterSpec.Version.
 const DefaultVersion = "0.7.1"
 
 const LatestVersion = "latest"
 
-// PolarsClusterSpec defines the desired state of PolarsCluster
+// PolarsNanookClusterSpec defines the desired state of PolarsNanookCluster
 // +kubebuilder:validation:XValidation:rule="!has(self.license.onPremEnterprise) || (has(self.acceptEula) && self.acceptEula)",message="acceptEula must be true when using the On-Prem Enterprise license"
 // +kubebuilder:validation:XValidation:rule="!has(self.workerPool.minReplicas) || (has(self.workersPerQuery) && has(self.workersPerQuery.default))",message="workersPerQuery.default is required when workerPool.minReplicas enables autoscaling"
-type PolarsClusterSpec struct {
+type PolarsNanookClusterSpec struct {
 	// Telemetry configures exporting the cluster's OTLP traces and metrics.
 	// +optional
 	Telemetry *TelemetrySpec `json:"telemetry,omitempty"`
@@ -453,7 +453,7 @@ type SchedulerSpec struct {
 	// as. Defaults to the namespace's default ServiceAccount when unset.
 	// With autoscaling it instead defaults to "<cluster>-scheduler", created
 	// by the operator, and the operator binds the scheduler's ServiceAccount
-	// to a Role that lets it read and update this PolarsCluster.
+	// to a Role that lets it read and update this PolarsNanookCluster.
 	// +optional
 	ServiceAccount *ServiceAccountSpec `json:"serviceAccount,omitempty"`
 }
@@ -560,7 +560,7 @@ type ServiceConfig struct {
 	ClusterIP string `json:"clusterIP,omitempty"`
 }
 
-// WorkerPoolDeclaration defines the desired state of a PolarsCluster's worker
+// WorkerPoolDeclaration defines the desired state of a PolarsNanookCluster's worker
 // pool. Changing anything but the replica fields replaces all workers at once,
 // which interrupts running queries.
 // +kubebuilder:validation:XValidation:rule="!has(self.maxReplicas) || has(self.minReplicas)",message="maxReplicas requires minReplicas"
@@ -592,7 +592,7 @@ type WorkerPoolDeclaration struct {
 	// MinReplicas enables autoscaling: the scheduler resizes the pool
 	// between minReplicas and maxReplicas to match the worker demand of
 	// running queries. Requires workersPerQuery.default and Polars
-	// on-premises 0.8.4 or later. The scheduler updates this PolarsCluster
+	// on-premises 0.8.4 or later. The scheduler updates this PolarsNanookCluster
 	// through its ServiceAccount token, which must stay mounted.
 	// +kubebuilder:validation:Minimum=0
 	// +optional
@@ -859,13 +859,13 @@ type CheckpointGCSSpec struct {
 	Options []v1.EnvVar `json:"options,omitempty"`
 }
 
-// SchedulerStatus is the observed state of a PolarsCluster's scheduler.
+// SchedulerStatus is the observed state of a PolarsNanookCluster's scheduler.
 type SchedulerStatus struct {
 	// Ready reports whether the scheduler pod is Ready.
 	Ready bool `json:"ready"`
 }
 
-// WorkerPoolStatus is the observed state of a PolarsCluster's worker pool.
+// WorkerPoolStatus is the observed state of a PolarsNanookCluster's worker pool.
 type WorkerPoolStatus struct {
 	// Replicas is the number of worker pods that are neither terminating nor
 	// stopped (Failed or Succeeded).
@@ -882,15 +882,15 @@ type WorkerPoolStatus struct {
 	Selector string `json:"selector,omitempty"`
 }
 
-// PolarsClusterStatus defines the observed state of PolarsCluster.
-type PolarsClusterStatus struct {
+// PolarsNanookClusterStatus defines the observed state of PolarsNanookCluster.
+type PolarsNanookClusterStatus struct {
 	// INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
 	// Important: Run "make" to regenerate code after modifying this file
 
 	// For Kubernetes API conventions, see:
 	// https://github.com/kubernetes/community/blob/master/contributors/devel/sig-architecture/api-conventions.md#typical-status-properties
 
-	// conditions represent the current state of the PolarsCluster resource.
+	// conditions represent the current state of the PolarsNanookCluster resource.
 	// Each condition has a unique type and reflects the status of a specific aspect of the resource.
 	//
 	// Standard condition types include:
@@ -927,6 +927,7 @@ type PolarsClusterStatus struct {
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
+// +kubebuilder:resource:shortName=nanook
 // +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=".status.conditions[?(@.type=='Ready')].status",description="Whether the scheduler, worker pool, and any requested routes are ready"
 // +kubebuilder:printcolumn:name="Scheduler",type=string,JSONPath=".status.conditions[?(@.type=='SchedulerReady')].status",description="Whether the scheduler pod is ready"
 // +kubebuilder:printcolumn:name="Workers",type=integer,JSONPath=".spec.workerPool.replicas",description="Desired worker replicas"
@@ -934,35 +935,35 @@ type PolarsClusterStatus struct {
 // +kubebuilder:printcolumn:name="Version",type=string,JSONPath=".spec.version",description="Polars on-premises release"
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=".metadata.creationTimestamp"
 
-// PolarsCluster is the Schema for the polarsclusters API
-type PolarsCluster struct {
+// PolarsNanookCluster is the Schema for the polarsnanookclusters API
+type PolarsNanookCluster struct {
 	metav1.TypeMeta `json:",inline"`
 
 	// metadata is a standard object metadata
 	// +optional
 	metav1.ObjectMeta `json:"metadata,omitzero"`
 
-	// spec defines the desired state of PolarsCluster
+	// spec defines the desired state of PolarsNanookCluster
 	// +required
-	Spec PolarsClusterSpec `json:"spec"`
+	Spec PolarsNanookClusterSpec `json:"spec"`
 
-	// status defines the observed state of PolarsCluster
+	// status defines the observed state of PolarsNanookCluster
 	// +optional
-	Status PolarsClusterStatus `json:"status,omitzero"`
+	Status PolarsNanookClusterStatus `json:"status,omitzero"`
 }
 
 // +kubebuilder:object:root=true
 
-// PolarsClusterList contains a list of PolarsCluster
-type PolarsClusterList struct {
+// PolarsNanookClusterList contains a list of PolarsNanookCluster
+type PolarsNanookClusterList struct {
 	metav1.TypeMeta `json:",inline"`
 	metav1.ListMeta `json:"metadata,omitzero"`
-	Items           []PolarsCluster `json:"items"`
+	Items           []PolarsNanookCluster `json:"items"`
 }
 
 func init() {
 	SchemeBuilder.Register(func(s *runtime.Scheme) error {
-		s.AddKnownTypes(SchemeGroupVersion, &PolarsCluster{}, &PolarsClusterList{})
+		s.AddKnownTypes(SchemeGroupVersion, &PolarsNanookCluster{}, &PolarsNanookClusterList{})
 		return nil
 	})
 }

@@ -24,7 +24,7 @@ const (
 // strategic-merged onto the computed pod, so whatever it sets overrides the
 // operator's. The template is optional when a runtime is configured. Callers
 // set the owner reference before creating.
-func BuildWorkerPodTemplate(cluster *nanookv1.PolarsCluster) (corev1.Pod, error) {
+func BuildWorkerPodTemplate(cluster *nanookv1.PolarsNanookCluster) (corev1.Pod, error) {
 	var base corev1.PodTemplateSpec
 	if cluster.Spec.WorkerPool.PodTemplate != nil {
 		base = *cluster.Spec.WorkerPool.PodTemplate
@@ -61,7 +61,7 @@ func BuildWorkerPodTemplate(cluster *nanookv1.PolarsCluster) (corev1.Pod, error)
 }
 
 // computedWorkerPodSpec builds the merge patch derived from the cluster spec.
-func computedWorkerPodSpec(cluster *nanookv1.PolarsCluster, containerName string, baseContainer corev1.Container, injectProbe bool) corev1.PodSpec {
+func computedWorkerPodSpec(cluster *nanookv1.PolarsNanookCluster, containerName string, baseContainer corev1.Container, injectProbe bool) corev1.PodSpec {
 	spec := cluster.Spec
 	wp := spec.WorkerPool
 	internalHostname := schedulerInternalServiceName(cluster)
@@ -231,7 +231,7 @@ func computedOutOfCoreEnv(b *envBuilder, outOfCore *nanookv1.OutOfCoreSpec, user
 // worker-flight port is opened for every local case (default and explicit
 // path); the chart only opens it for its ephemeralVolumeClaim variant, a
 // distinction this CRD no longer has a field for.
-func computedShuffleDataConfig(b *envBuilder, cluster *nanookv1.PolarsCluster) ([]corev1.Volume, []corev1.VolumeMount, []corev1.ContainerPort) {
+func computedShuffleDataConfig(b *envBuilder, cluster *nanookv1.PolarsNanookCluster) ([]corev1.Volume, []corev1.VolumeMount, []corev1.ContainerPort) {
 	shuffleData := cluster.Spec.WorkerPool.ShuffleData
 
 	if shuffleData != nil {
@@ -278,7 +278,7 @@ func computedShuffleDataConfig(b *envBuilder, cluster *nanookv1.PolarsCluster) (
 
 // computedCheckpointDataEnv appends CheckpointDataSpec's env vars under b
 // (scoped to "...__checkpoint_location").
-func computedCheckpointDataEnv(b *envBuilder, cluster *nanookv1.PolarsCluster) {
+func computedCheckpointDataEnv(b *envBuilder, cluster *nanookv1.PolarsNanookCluster) {
 	checkpointSpec := cluster.Spec.Checkpoint
 	if checkpointSpec == nil {
 		return

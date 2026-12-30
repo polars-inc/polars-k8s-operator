@@ -192,13 +192,13 @@ func main() {
 		exit(1)
 	}
 
-	if err := (&controller.PolarsClusterReconciler{
+	if err := (&controller.PolarsNanookClusterReconciler{
 		Client:    mgr.GetClient(),
 		APIReader: mgr.GetAPIReader(),
 		Scheme:    mgr.GetScheme(),
-		Recorder:  mgr.GetEventRecorder("polarscluster-controller"),
+		Recorder:  mgr.GetEventRecorder("polarsnanookcluster-controller"),
 	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "Failed to create controller", "controller", "polarscluster")
+		setupLog.Error(err, "Failed to create controller", "controller", "polarsnanookcluster")
 		exit(1)
 	}
 	// +kubebuilder:scaffold:builder

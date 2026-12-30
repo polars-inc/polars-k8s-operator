@@ -21,7 +21,7 @@ func (e *specError) Unwrap() error { return e.err }
 
 var (
 	errConflict = errors.New("already controlled by another object")
-	errUnowned  = errors.New("not controlled by this PolarsCluster")
+	errUnowned  = errors.New("not controlled by this PolarsNanookCluster")
 )
 
 // specErrorf builds a spec error raised directly by the operator's own

@@ -3,7 +3,7 @@
 # emptyDir; give it a dedicated ephemeral volume to prevent large queries
 # exhausting host disk, and size it for the data your largest queries spill.
 apiVersion: nanook.polars.io/v1
-kind: PolarsCluster
+kind: PolarsNanookCluster
 metadata:
   name: polars-temporary-data
 spec:

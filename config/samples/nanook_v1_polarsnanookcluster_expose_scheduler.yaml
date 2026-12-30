@@ -2,9 +2,9 @@
 # cluster (ClusterIP). Switch to LoadBalancer (recommended, with TLS
 # termination via the annotations your ingress/LB controller expects) or
 # NodePort to reach them from outside the cluster, or attach them to a
-# Gateway API Gateway (see nanook_v1_polarscluster_gateway_routes.yaml).
+# Gateway API Gateway (see nanook_v1_polarsnanookcluster_gateway_routes.yaml).
 apiVersion: nanook.polars.io/v1
-kind: PolarsCluster
+kind: PolarsNanookCluster
 metadata:
   name: polars-expose-scheduler
 spec:

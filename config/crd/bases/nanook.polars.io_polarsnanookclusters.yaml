@@ -4,14 +4,16 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.21.0
-  name: polarsclusters.nanook.polars.io
+  name: polarsnanookclusters.nanook.polars.io
 spec:
   group: nanook.polars.io
   names:
-    kind: PolarsCluster
-    listKind: PolarsClusterList
-    plural: polarsclusters
-    singular: polarscluster
+    kind: PolarsNanookCluster
+    listKind: PolarsNanookClusterList
+    plural: polarsnanookclusters
+    shortNames:
+    - nanook
+    singular: polarsnanookcluster
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
@@ -42,7 +44,8 @@ spec:
     name: v1
     schema:
       openAPIV3Schema:
-        description: PolarsCluster is the Schema for the polarsclusters API
+        description: PolarsNanookCluster is the Schema for the polarsnanookclusters
+          API
         properties:
           apiVersion:
             description: |-
@@ -62,7 +65,7 @@ spec:
           metadata:
             type: object
           spec:
-            description: spec defines the desired state of PolarsCluster
+            description: spec defines the desired state of PolarsNanookCluster
             properties:
               acceptEula:
                 default: false
@@ -10459,7 +10462,7 @@ spec:
                       as. Defaults to the namespace's default ServiceAccount when unset.
                       With autoscaling it instead defaults to "<cluster>-scheduler", created
                       by the operator, and the operator binds the scheduler's ServiceAccount
-                      to a Role that lets it read and update this PolarsCluster.
+                      to a Role that lets it read and update this PolarsNanookCluster.
                     properties:
                       create:
                         description: |-
@@ -11179,7 +11182,7 @@ spec:
                       MinReplicas enables autoscaling: the scheduler resizes the pool
                       between minReplicas and maxReplicas to match the worker demand of
                       running queries. Requires workersPerQuery.default and Polars
-                      on-premises 0.8.4 or later. The scheduler updates this PolarsCluster
+                      on-premises 0.8.4 or later. The scheduler updates this PolarsNanookCluster
                       through its ServiceAccount token, which must stay mounted.
                     format: int32
                     minimum: 0
@@ -20598,11 +20601,11 @@ spec:
               rule: 'has(self.workersPerQuery) ? has(oldSelf.workersPerQuery) && self.workersPerQuery
                 == oldSelf.workersPerQuery : !(has(oldSelf.workersPerQuery))'
           status:
-            description: status defines the observed state of PolarsCluster
+            description: status defines the observed state of PolarsNanookCluster
             properties:
               conditions:
                 description: |-
-                  conditions represent the current state of the PolarsCluster resource.
+                  conditions represent the current state of the PolarsNanookCluster resource.
                   Each condition has a unique type and reflects the status of a specific aspect of the resource.
 
                   Standard condition types include:

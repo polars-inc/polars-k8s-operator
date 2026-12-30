@@ -20,8 +20,8 @@ const defaultServiceAccountName = "default"
 // schedulerServiceAccountSpec returns the scheduler's ServiceAccountSpec, or
 // nil when scheduler or serviceAccount is unset. An autoscaling scheduler
 // gets its own ServiceAccount by default, so the workers, which run as the
-// namespace's default one, don't share its access to the PolarsCluster.
-func schedulerServiceAccountSpec(cluster *nanookv1.PolarsCluster) *nanookv1.ServiceAccountSpec {
+// namespace's default one, don't share its access to the PolarsNanookCluster.
+func schedulerServiceAccountSpec(cluster *nanookv1.PolarsNanookCluster) *nanookv1.ServiceAccountSpec {
 	if s := cluster.Spec.Scheduler; s != nil && s.ServiceAccount != nil {
 		return s.ServiceAccount
 	}
@@ -33,25 +33,25 @@ func schedulerServiceAccountSpec(cluster *nanookv1.PolarsCluster) *nanookv1.Serv
 
 // workerServiceAccountSpec returns the worker pool's ServiceAccountSpec, or
 // nil when unset.
-func workerServiceAccountSpec(cluster *nanookv1.PolarsCluster) *nanookv1.ServiceAccountSpec {
+func workerServiceAccountSpec(cluster *nanookv1.PolarsNanookCluster) *nanookv1.ServiceAccountSpec {
 	return cluster.Spec.WorkerPool.ServiceAccount
 }
 
 // schedulerServiceAccountName is the default name the operator creates the
 // scheduler's ServiceAccount under when Create is true and Name is empty.
-func schedulerServiceAccountName(cluster *nanookv1.PolarsCluster) string {
+func schedulerServiceAccountName(cluster *nanookv1.PolarsNanookCluster) string {
 	return fmt.Sprintf("%s-scheduler", cluster.Name)
 }
 
 // workerServiceAccountName is the default name the operator creates the
 // worker pool's ServiceAccount under when Create is true and Name is empty.
-func workerServiceAccountName(cluster *nanookv1.PolarsCluster) string {
+func workerServiceAccountName(cluster *nanookv1.PolarsNanookCluster) string {
 	return fmt.Sprintf("%s-worker", cluster.Name)
 }
 
 // schedulerServiceAccount is the ServiceAccount the scheduler pod runs as,
 // and so the one its scaling RoleBinding names.
-func schedulerServiceAccount(cluster *nanookv1.PolarsCluster) string {
+func schedulerServiceAccount(cluster *nanookv1.PolarsNanookCluster) string {
 	return resolveServiceAccountName(schedulerServiceAccountSpec(cluster), schedulerServiceAccountName(cluster))
 }
 
@@ -74,7 +74,7 @@ func resolveServiceAccountName(spec *nanookv1.ServiceAccountSpec, defaultName st
 // reconcileServiceAccount creates and owns the ServiceAccount when spec
 // requests it; a no-op (an existing ServiceAccount is left untouched)
 // otherwise.
-func (r *PolarsClusterReconciler) reconcileServiceAccount(ctx context.Context, cluster *nanookv1.PolarsCluster, component, name string, spec *nanookv1.ServiceAccountSpec) error {
+func (r *PolarsNanookClusterReconciler) reconcileServiceAccount(ctx context.Context, cluster *nanookv1.PolarsNanookCluster, component, name string, spec *nanookv1.ServiceAccountSpec) error {
 	if spec == nil || !spec.Create {
 		return nil
 	}
@@ -94,10 +94,10 @@ func (r *PolarsClusterReconciler) reconcileServiceAccount(ctx context.Context, c
 	return nil
 }
 
-// reconcilePolarsClusterServiceAccounts ensures the scheduler's and worker
+// reconcilePolarsNanookClusterServiceAccounts ensures the scheduler's and worker
 // pool's ServiceAccounts exist when the cluster spec requests the operator
 // create them.
-func (r *PolarsClusterReconciler) reconcilePolarsClusterServiceAccounts(ctx context.Context, cluster *nanookv1.PolarsCluster) error {
+func (r *PolarsNanookClusterReconciler) reconcilePolarsNanookClusterServiceAccounts(ctx context.Context, cluster *nanookv1.PolarsNanookCluster) error {
 	schedulerSpec := schedulerServiceAccountSpec(cluster)
 	schedulerName := schedulerServiceAccount(cluster)
 	if err := r.reconcileServiceAccount(ctx, cluster, componentScheduler, schedulerName, schedulerSpec); err != nil {

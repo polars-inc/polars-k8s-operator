@@ -15,11 +15,11 @@ import (
 
 const testSpillDir = "/mnt/spill"
 
-func polarsCluster(extra corev1.Container) *nanookv1.PolarsCluster {
+func polarsNanookCluster(extra corev1.Container) *nanookv1.PolarsNanookCluster {
 	extra.Name = testMainContainerName
-	return &nanookv1.PolarsCluster{
+	return &nanookv1.PolarsNanookCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: testClusterName, Namespace: testClusterNamespace},
-		Spec: nanookv1.PolarsClusterSpec{
+		Spec: nanookv1.PolarsNanookClusterSpec{
 			WorkerPool: nanookv1.WorkerPoolDeclaration{
 				PodTemplate: &corev1.PodTemplateSpec{
 					Spec: corev1.PodSpec{
@@ -34,9 +34,9 @@ func polarsCluster(extra corev1.Container) *nanookv1.PolarsCluster {
 func TestBuildWorkerPodTemplate_ComposedRuntimeWithoutTemplate(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := &nanookv1.PolarsCluster{
+	cluster := &nanookv1.PolarsNanookCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: testClusterName, Namespace: testClusterNamespace},
-		Spec: nanookv1.PolarsClusterSpec{
+		Spec: nanookv1.PolarsNanookClusterSpec{
 			Version: testDistTag,
 			Runtime: &nanookv1.RuntimeSpec{Composed: nanookv1.ComposedRuntimeSpec{}},
 		},
@@ -55,7 +55,7 @@ func TestBuildWorkerPodTemplate_ComposedRuntimeWithoutTemplate(t *testing.T) {
 func TestBuildWorkerPodTemplate_PodNaming(t *testing.T) {
 	g := NewWithT(t)
 
-	result, err := BuildWorkerPodTemplate(polarsCluster(corev1.Container{}))
+	result, err := BuildWorkerPodTemplate(polarsNanookCluster(corev1.Container{}))
 	g.Expect(err).NotTo(HaveOccurred())
 
 	g.Expect(result.Name).To(BeEmpty())
@@ -66,7 +66,7 @@ func TestBuildWorkerPodTemplate_PodNaming(t *testing.T) {
 func TestBuildWorkerPodTemplate_DefaultShuffleData(t *testing.T) {
 	g := NewWithT(t)
 
-	result, err := BuildWorkerPodTemplate(polarsCluster(corev1.Container{}))
+	result, err := BuildWorkerPodTemplate(polarsNanookCluster(corev1.Container{}))
 	g.Expect(err).NotTo(HaveOccurred())
 
 	worker := result.Spec.Containers[0]
@@ -95,7 +95,7 @@ func TestBuildWorkerPodTemplate_DefaultShuffleData(t *testing.T) {
 func TestBuildWorkerPodTemplate_PreservesUserFields(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := polarsCluster(corev1.Container{
+	cluster := polarsNanookCluster(corev1.Container{
 		Resources: corev1.ResourceRequirements{
 			Limits: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("1Gi")},
 		},
@@ -127,8 +127,8 @@ func TestBuildWorkerPodTemplate_PreservesUserFields(t *testing.T) {
 func TestBuildWorkerPodTemplate_PreservesSidecarContainer(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := &nanookv1.PolarsCluster{
-		Spec: nanookv1.PolarsClusterSpec{
+	cluster := &nanookv1.PolarsNanookCluster{
+		Spec: nanookv1.PolarsNanookClusterSpec{
 			WorkerPool: nanookv1.WorkerPoolDeclaration{
 				PodTemplate: &corev1.PodTemplateSpec{
 					Spec: corev1.PodSpec{
@@ -165,7 +165,7 @@ func TestBuildWorkerPodTemplate_PreservesSidecarContainer(t *testing.T) {
 func TestBuildWorkerPodTemplate_ShuffleDataS3Options(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := polarsCluster(corev1.Container{})
+	cluster := polarsNanookCluster(corev1.Container{})
 	cluster.Spec.WorkerPool.ShuffleData = &nanookv1.ShuffleDataSpec{
 		S3: &nanookv1.ShuffleDataS3Spec{
 			Endpoint: "s3://example-bucket/shuffle",
@@ -195,7 +195,7 @@ func TestBuildWorkerPodTemplate_ShuffleDataS3Options(t *testing.T) {
 func TestBuildWorkerPodTemplate_CheckpointDataS3(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := polarsCluster(corev1.Container{})
+	cluster := polarsNanookCluster(corev1.Container{})
 	cluster.Spec.Checkpoint = &nanookv1.CheckpointSpec{
 		Data: nanookv1.CheckpointDataSpec{
 			S3: &nanookv1.CheckpointS3Spec{
@@ -224,7 +224,7 @@ func TestBuildWorkerPodTemplate_CheckpointDataS3(t *testing.T) {
 func TestBuildWorkerPodTemplate_TemporaryDataEphemeral(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := polarsCluster(corev1.Container{})
+	cluster := polarsNanookCluster(corev1.Container{})
 	cluster.Spec.WorkerPool.TemporaryData = &nanookv1.TemporaryDataSpec{
 		EphemeralVolumeClaim: &nanookv1.EphemeralVolumeClaimSpec{
 			StorageClassName: "fast-disks",
@@ -247,7 +247,7 @@ func TestBuildWorkerPodTemplate_TemporaryDataEphemeral(t *testing.T) {
 func TestBuildWorkerPodTemplate_HeartBeatInterval(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := polarsCluster(corev1.Container{})
+	cluster := polarsNanookCluster(corev1.Container{})
 	cluster.Spec.WorkerPool.HeartBeatInterval = &metav1.Duration{Duration: 30 * time.Second}
 
 	result, err := BuildWorkerPodTemplate(cluster)
@@ -261,7 +261,7 @@ func TestBuildWorkerPodTemplate_HeartBeatInterval(t *testing.T) {
 func TestBuildWorkerPodTemplate_Extras(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := polarsCluster(corev1.Container{})
+	cluster := polarsNanookCluster(corev1.Container{})
 	result, err := BuildWorkerPodTemplate(cluster)
 	g.Expect(err).NotTo(HaveOccurred())
 
@@ -292,7 +292,7 @@ func TestBuildWorkerPodTemplate_Extras(t *testing.T) {
 func TestBuildWorkerPodTemplate_HostMetricsDisabled(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := polarsCluster(corev1.Container{})
+	cluster := polarsNanookCluster(corev1.Container{})
 	result, err := BuildWorkerPodTemplate(cluster)
 	g.Expect(err).NotTo(HaveOccurred())
 	_, ok := findEnv(result.Spec.Containers[0].Env, "NANOOK__monitoring__host_metrics__enabled")
@@ -310,8 +310,8 @@ func TestBuildWorkerPodTemplate_HostMetricsDisabled(t *testing.T) {
 func TestBuildWorkerPodTemplate_NoContainers(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := &nanookv1.PolarsCluster{
-		Spec: nanookv1.PolarsClusterSpec{
+	cluster := &nanookv1.PolarsNanookCluster{
+		Spec: nanookv1.PolarsNanookClusterSpec{
 			WorkerPool: nanookv1.WorkerPoolDeclaration{
 				PodTemplate: &corev1.PodTemplateSpec{
 					Spec: corev1.PodSpec{Containers: []corev1.Container{}},
@@ -335,7 +335,7 @@ func TestBuildWorkerPodTemplate_DiscoveryHostnames(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			g := NewWithT(t)
-			cluster := polarsCluster(corev1.Container{})
+			cluster := polarsNanookCluster(corev1.Container{})
 			cluster.Spec.ClusterDomain = tc.clusterDomain
 
 			result, err := BuildWorkerPodTemplate(cluster)
@@ -357,12 +357,12 @@ func TestBuildWorkerPodTemplate_DiscoveryHostnames(t *testing.T) {
 func TestBuildWorkerPodTemplate_CpuReserved(t *testing.T) {
 	g := NewWithT(t)
 
-	result, err := BuildWorkerPodTemplate(polarsCluster(corev1.Container{}))
+	result, err := BuildWorkerPodTemplate(polarsNanookCluster(corev1.Container{}))
 	g.Expect(err).NotTo(HaveOccurred())
 	_, ok := findEnv(result.Spec.Containers[0].Env, "NANOOK__cpu_reserved")
 	g.Expect(ok).To(BeFalse())
 
-	cluster := polarsCluster(corev1.Container{
+	cluster := polarsNanookCluster(corev1.Container{
 		Resources: corev1.ResourceRequirements{
 			Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("1500m")},
 		},
@@ -378,7 +378,7 @@ func TestBuildWorkerPodTemplate_CpuReserved(t *testing.T) {
 func TestBuildWorkerPodTemplate_DefaultHeartBeat(t *testing.T) {
 	g := NewWithT(t)
 
-	result, err := BuildWorkerPodTemplate(polarsCluster(corev1.Container{}))
+	result, err := BuildWorkerPodTemplate(polarsNanookCluster(corev1.Container{}))
 	g.Expect(err).NotTo(HaveOccurred())
 
 	heartbeat, ok := findEnv(result.Spec.Containers[0].Env, "NANOOK__worker__heartbeat_period")
@@ -389,7 +389,7 @@ func TestBuildWorkerPodTemplate_DefaultHeartBeat(t *testing.T) {
 func TestBuildWorkerPodTemplate_LocalPathShuffle(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := polarsCluster(corev1.Container{})
+	cluster := polarsNanookCluster(corev1.Container{})
 	cluster.Spec.WorkerPool.ShuffleData = &nanookv1.ShuffleDataSpec{
 		Local: &nanookv1.LocalFilesystemSpec{Path: "/mnt/fast-ssd/shuffle"},
 	}
@@ -414,7 +414,7 @@ func TestBuildWorkerPodTemplate_LocalPathShuffle(t *testing.T) {
 func TestBuildWorkerPodTemplate_SharedFilesystemShuffle(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := polarsCluster(corev1.Container{})
+	cluster := polarsNanookCluster(corev1.Container{})
 	cluster.Spec.WorkerPool.ShuffleData = &nanookv1.ShuffleDataSpec{
 		SharedFilesystem: &nanookv1.SharedFilesystemSpec{Path: "/mnt/nfs/shuffle"},
 	}
@@ -433,7 +433,7 @@ func TestBuildWorkerPodTemplate_SharedFilesystemShuffle(t *testing.T) {
 func TestBuildWorkerPodTemplate_DefaultProbeAndUserProbeWins(t *testing.T) {
 	g := NewWithT(t)
 
-	result, err := BuildWorkerPodTemplate(polarsCluster(corev1.Container{}))
+	result, err := BuildWorkerPodTemplate(polarsNanookCluster(corev1.Container{}))
 	g.Expect(err).NotTo(HaveOccurred())
 
 	probe := result.Spec.Containers[0].ReadinessProbe
@@ -446,7 +446,7 @@ func TestBuildWorkerPodTemplate_DefaultProbeAndUserProbeWins(t *testing.T) {
 			Exec: &corev1.ExecAction{Command: []string{envValueTrue}},
 		},
 	}
-	result, err = BuildWorkerPodTemplate(polarsCluster(corev1.Container{ReadinessProbe: userProbe}))
+	result, err = BuildWorkerPodTemplate(polarsNanookCluster(corev1.Container{ReadinessProbe: userProbe}))
 	g.Expect(err).NotTo(HaveOccurred())
 
 	probe = result.Spec.Containers[0].ReadinessProbe
@@ -457,9 +457,9 @@ func TestBuildWorkerPodTemplate_DefaultProbeAndUserProbeWins(t *testing.T) {
 func TestPodTemplateHash_ChangesWithSpec(t *testing.T) {
 	g := NewWithT(t)
 
-	first, err := BuildWorkerPodTemplate(polarsCluster(corev1.Container{}))
+	first, err := BuildWorkerPodTemplate(polarsNanookCluster(corev1.Container{}))
 	g.Expect(err).NotTo(HaveOccurred())
-	second, err := BuildWorkerPodTemplate(polarsCluster(corev1.Container{}))
+	second, err := BuildWorkerPodTemplate(polarsNanookCluster(corev1.Container{}))
 	g.Expect(err).NotTo(HaveOccurred())
 
 	firstHash, err := podTemplateHash(&first)
@@ -468,7 +468,7 @@ func TestPodTemplateHash_ChangesWithSpec(t *testing.T) {
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(firstHash).To(Equal(secondHash), "same spec must produce the same hash")
 
-	changed, err := BuildWorkerPodTemplate(polarsCluster(corev1.Container{
+	changed, err := BuildWorkerPodTemplate(polarsNanookCluster(corev1.Container{
 		Env: []corev1.EnvVar{{Name: "EXTRA", Value: "changed"}},
 	}))
 	g.Expect(err).NotTo(HaveOccurred())
@@ -480,7 +480,7 @@ func TestPodTemplateHash_ChangesWithSpec(t *testing.T) {
 func TestBuildWorkerPodTemplate_LogLevelDefault(t *testing.T) {
 	g := NewWithT(t)
 
-	result, err := BuildWorkerPodTemplate(polarsCluster(corev1.Container{}))
+	result, err := BuildWorkerPodTemplate(polarsNanookCluster(corev1.Container{}))
 	g.Expect(err).NotTo(HaveOccurred())
 
 	logLevel, ok := findEnv(result.Spec.Containers[0].Env, "PLC_LOG_LEVEL")
@@ -491,7 +491,7 @@ func TestBuildWorkerPodTemplate_LogLevelDefault(t *testing.T) {
 func TestBuildWorkerPodTemplate_ServiceAccountName(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := polarsCluster(corev1.Container{})
+	cluster := polarsNanookCluster(corev1.Container{})
 	result, err := BuildWorkerPodTemplate(cluster)
 	g.Expect(err).NotTo(HaveOccurred())
 	g.Expect(result.Spec.ServiceAccountName).To(Equal(defaultServiceAccountName))
@@ -510,7 +510,7 @@ func TestBuildWorkerPodTemplate_ServiceAccountName(t *testing.T) {
 func TestBuildWorkerPodTemplate_OutOfCoreDefaults(t *testing.T) {
 	g := NewWithT(t)
 
-	result, err := BuildWorkerPodTemplate(polarsCluster(corev1.Container{}))
+	result, err := BuildWorkerPodTemplate(polarsNanookCluster(corev1.Container{}))
 	g.Expect(err).NotTo(HaveOccurred())
 	env := result.Spec.Containers[0].Env
 
@@ -535,7 +535,7 @@ func TestBuildWorkerPodTemplate_OutOfCoreDefaults(t *testing.T) {
 func TestBuildWorkerPodTemplate_OutOfCoreOverrides(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := polarsCluster(corev1.Container{})
+	cluster := polarsNanookCluster(corev1.Container{})
 	cluster.Spec.WorkerPool.OutOfCore = &nanookv1.OutOfCoreSpec{
 		SpillDir:             testSpillDir,
 		MemoryBudgetFraction: ptr.To(0.7),
@@ -567,7 +567,7 @@ func TestBuildWorkerPodTemplate_OutOfCoreOverrides(t *testing.T) {
 func TestBuildWorkerPodTemplate_OutOfCoreDefaultsYieldToPodTemplateEnv(t *testing.T) {
 	g := NewWithT(t)
 
-	result, err := BuildWorkerPodTemplate(polarsCluster(corev1.Container{Env: []corev1.EnvVar{
+	result, err := BuildWorkerPodTemplate(polarsNanookCluster(corev1.Container{Env: []corev1.EnvVar{
 		{Name: "POLARS_OOC_SPILL_DIR", Value: testSpillDir},
 		{Name: "POLARS_OOMKILL_THRESHOLD_MB", Value: "30000"},
 	}}))

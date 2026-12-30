@@ -13,17 +13,17 @@ spec:
     - apiGroups: [nanook.polars.io]
       apiVersions: ["*"]
       operations: [UPDATE]
-      resources: [polarsclusters]
+      resources: [polarsnanookclusters]
   matchConditions:
   # The operator gives an autoscaling scheduler's ServiceAccount this verb.
   - name: scale-only
     expression: >-
-      authorizer.group('nanook.polars.io').resource('polarsclusters').namespace(request.namespace)
+      authorizer.group('nanook.polars.io').resource('polarsnanookclusters').namespace(request.namespace)
       .name(request.name).check('scale-only').allowed()
   # Admins with every verb have the one above too.
   - name: may-not-update
     expression: >-
-      !authorizer.group('nanook.polars.io').resource('polarsclusters').namespace(request.namespace)
+      !authorizer.group('nanook.polars.io').resource('polarsnanookclusters').namespace(request.namespace)
       .name(request.name).check('update').allowed()
   validations:
   - message: an autoscaling scheduler can only change workerPool.replicas and workersToKeep
@@ -33,7 +33,7 @@ spec:
       object.spec.workerPool.all(k, k in ['replicas', 'workersToKeep'] ||
       (k in oldObject.spec.workerPool && object.spec.workerPool[k] == oldObject.spec.workerPool[k])) &&
       oldObject.spec.workerPool.all(k, k in ['replicas', 'workersToKeep'] || k in object.spec.workerPool)
-  - message: an autoscaling scheduler can't change the metadata of its PolarsCluster
+  - message: an autoscaling scheduler can't change the metadata of its PolarsNanookCluster
     expression: >-
       object.metadata.?labels == oldObject.metadata.?labels &&
       object.metadata.?annotations == oldObject.metadata.?annotations &&

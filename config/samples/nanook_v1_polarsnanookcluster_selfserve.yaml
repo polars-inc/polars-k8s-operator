@@ -1,5 +1,5 @@
 apiVersion: nanook.polars.io/v1
-kind: PolarsCluster
+kind: PolarsNanookCluster
 metadata:
   name: polars-selfserve
 spec:

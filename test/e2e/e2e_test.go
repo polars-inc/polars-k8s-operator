@@ -50,7 +50,7 @@ var _ = Describe("Manager", Ordered, func() {
 		_, err = utils.Run(cmd)
 		Expect(err).NotTo(HaveOccurred(), "Failed to label namespace with restricted policy")
 
-		By("creating the namespace for PolarsClusters")
+		By("creating the namespace for PolarsNanookClusters")
 		cmd = exec.Command("kubectl", "create", "ns", clusterNamespace)
 		_, err = utils.Run(cmd)
 		Expect(err).NotTo(HaveOccurred(), "Failed to create cluster namespace")
@@ -76,7 +76,7 @@ var _ = Describe("Manager", Ordered, func() {
 		cmd = exec.Command("make", "uninstall")
 		_, _ = utils.Run(cmd)
 
-		By("removing the PolarsCluster namespace")
+		By("removing the PolarsNanookCluster namespace")
 		cmd = exec.Command("kubectl", "delete", "ns", clusterNamespace)
 		_, _ = utils.Run(cmd)
 
@@ -222,12 +222,12 @@ var _ = Describe("Manager", Ordered, func() {
 
 		// +kubebuilder:scaffold:e2e-webhooks-checks
 
-		itReconcilesWorkerPool(busyboxSpecConfig, polarsClusterManifest(clusterNamespace, e2ePolarsClusterName, 2), 2)
+		itReconcilesWorkerPool(busyboxSpecConfig, polarsNanookClusterManifest(clusterNamespace, e2ePolarsNanookClusterName, 2), 2)
 
 		itCreatesAndReadiesSchedulerPod(busyboxSpecConfig)
 
 		It("should reflect computed env vars on the scheduler pod", func() {
-			schedulerPod := schedulerPodNameForCluster(e2ePolarsClusterName)
+			schedulerPod := schedulerPodNameForCluster(e2ePolarsNanookClusterName)
 
 			By("verifying always-on computed env vars")
 			rustBacktrace, err := containerEnvValue(clusterNamespace, schedulerPod, "RUST_BACKTRACE")
@@ -252,7 +252,7 @@ var _ = Describe("Manager", Ordered, func() {
 		})
 
 		It("should reflect computed env vars and volumes on worker pods", func() {
-			selector, err := selectorForWorkerPool(clusterNamespace, e2ePolarsClusterName)
+			selector, err := selectorForWorkerPool(clusterNamespace, e2ePolarsNanookClusterName)
 			Expect(err).NotTo(HaveOccurred())
 			names, err := podNamesForSelector(clusterNamespace, selector)
 			Expect(err).NotTo(HaveOccurred())
@@ -289,17 +289,17 @@ var _ = Describe("Manager", Ordered, func() {
 		It("should mount the distribution image read-only when imageVolume is enabled, and copy it otherwise", func() {
 			DeferCleanup(func() {
 				for _, name := range []string{imageVolumeClusterName, imageCopyClusterName} {
-					cmd := exec.Command("kubectl", "delete", "polarscluster", name,
+					cmd := exec.Command("kubectl", "delete", "polarsnanookcluster", name,
 						"-n", clusterNamespace, "--ignore-not-found")
 					_, _ = utils.Run(cmd)
 				}
 			})
 
-			By("creating one PolarsCluster with imageVolume enabled and one leaving it unset")
+			By("creating one PolarsNanookCluster with imageVolume enabled and one leaving it unset")
 			Expect(kubectlApply(mustMarshalManifest(
-				composedPolarsCluster(clusterNamespace, imageVolumeClusterName, true)))).To(Succeed())
+				composedPolarsNanookCluster(clusterNamespace, imageVolumeClusterName, true)))).To(Succeed())
 			Expect(kubectlApply(mustMarshalManifest(
-				composedPolarsCluster(clusterNamespace, imageCopyClusterName, false)))).To(Succeed())
+				composedPolarsNanookCluster(clusterNamespace, imageCopyClusterName, false)))).To(Succeed())
 
 			mountedPod := schedulerPodNameForCluster(imageVolumeClusterName)
 			copiedPod := schedulerPodNameForCluster(imageCopyClusterName)
@@ -338,11 +338,11 @@ var _ = Describe("Manager", Ordered, func() {
 		})
 
 		It("should give an autoscaling scheduler its own ServiceAccount and the workers the default one when serviceAccount is unset", func() {
-			schedulerSA, err := podServiceAccountName(clusterNamespace, schedulerPodNameForCluster(e2ePolarsClusterName))
+			schedulerSA, err := podServiceAccountName(clusterNamespace, schedulerPodNameForCluster(e2ePolarsNanookClusterName))
 			Expect(err).NotTo(HaveOccurred())
-			Expect(schedulerSA).To(Equal(e2ePolarsClusterName + "-scheduler"))
+			Expect(schedulerSA).To(Equal(e2ePolarsNanookClusterName + "-scheduler"))
 
-			selector, err := selectorForWorkerPool(clusterNamespace, e2ePolarsClusterName)
+			selector, err := selectorForWorkerPool(clusterNamespace, e2ePolarsNanookClusterName)
 			Expect(err).NotTo(HaveOccurred())
 			names, err := podNamesForSelector(clusterNamespace, selector)
 			Expect(err).NotTo(HaveOccurred())
@@ -356,8 +356,8 @@ var _ = Describe("Manager", Ordered, func() {
 		itSetsOverallReadyCondition(busyboxSpecConfig)
 
 		itRejectsInvalidPodTemplate("scheduler", "SchedulerReady", "scheduler.podTemplate",
-			func() nanookv1.PolarsClusterSpec {
-				return nanookv1.PolarsClusterSpec{
+			func() nanookv1.PolarsNanookClusterSpec {
+				return nanookv1.PolarsNanookClusterSpec{
 					License: nanookv1.LicenseSpec{
 						OnPrem: &nanookv1.LicenseOnPremSpec{
 							ClientID:     fieldRefValue("metadata.name"),
@@ -376,8 +376,8 @@ var _ = Describe("Manager", Ordered, func() {
 		)
 
 		itRejectsInvalidPodTemplate("worker", "WorkerPoolReady", "workerPool.podTemplate",
-			func() nanookv1.PolarsClusterSpec {
-				return nanookv1.PolarsClusterSpec{
+			func() nanookv1.PolarsNanookClusterSpec {
+				return nanookv1.PolarsNanookClusterSpec{
 					License: nanookv1.LicenseSpec{
 						OnPrem: &nanookv1.LicenseOnPremSpec{
 							ClientID:     fieldRefValue("metadata.name"),
@@ -400,9 +400,9 @@ var _ = Describe("Manager", Ordered, func() {
 
 		It("should create the scheduler, internal, and observatory Services", func() {
 			expected := map[string]string{
-				e2ePolarsClusterName + "-scheduler":          "5051",
-				e2ePolarsClusterName + "-scheduler-internal": "5050 5049",
-				e2ePolarsClusterName + "-observatory":        "3001",
+				e2ePolarsNanookClusterName + "-scheduler":          "5051",
+				e2ePolarsNanookClusterName + "-scheduler-internal": "5050 5049",
+				e2ePolarsNanookClusterName + "-observatory":        "3001",
 			}
 
 			for name, ports := range expected {
@@ -417,7 +417,7 @@ var _ = Describe("Manager", Ordered, func() {
 		})
 
 		It("should point worker pods at the internal Service hostname", func() {
-			selector, err := selectorForWorkerPool(clusterNamespace, e2ePolarsClusterName)
+			selector, err := selectorForWorkerPool(clusterNamespace, e2ePolarsNanookClusterName)
 			Expect(err).NotTo(HaveOccurred())
 			names, err := podNamesForSelector(clusterNamespace, selector)
 			Expect(err).NotTo(HaveOccurred())
@@ -425,7 +425,7 @@ var _ = Describe("Manager", Ordered, func() {
 
 			hostname, err := containerEnvValue(clusterNamespace, names[0], "PC_CUBLET__static_leader__scheduler_service__public_addr__hostname")
 			Expect(err).NotTo(HaveOccurred())
-			Expect(hostname).To(Equal(e2ePolarsClusterName + "-scheduler-internal"))
+			Expect(hostname).To(Equal(e2ePolarsNanookClusterName + "-scheduler-internal"))
 		})
 
 		itRecreatesDeletedScheduler(busyboxSpecConfig)
@@ -435,25 +435,25 @@ var _ = Describe("Manager", Ordered, func() {
 		// This keeps the checked-in sample manifest honest: the raw YAML a
 		// user would apply must stay valid against the CRD schema.
 		It("should accept the checked-in sample manifest", func() {
-			By("applying config/samples/nanook_v1_polarscluster.yaml")
+			By("applying config/samples/nanook_v1_polarsnanookcluster.yaml")
 			cmd := exec.Command("kubectl", "apply", "-n", clusterNamespace,
-				"-f", "config/samples/nanook_v1_polarscluster.yaml")
+				"-f", "config/samples/nanook_v1_polarsnanookcluster.yaml")
 			_, err := utils.Run(cmd)
 			Expect(err).NotTo(HaveOccurred(), "The checked-in sample manifest should be accepted")
 
-			By("deleting the sample PolarsCluster")
+			By("deleting the sample PolarsNanookCluster")
 			cmd = exec.Command("kubectl", "delete", "-n", clusterNamespace,
-				"-f", "config/samples/nanook_v1_polarscluster.yaml")
+				"-f", "config/samples/nanook_v1_polarsnanookcluster.yaml")
 			_, err = utils.Run(cmd)
 			Expect(err).NotTo(HaveOccurred())
 		})
 
-		It("should garbage-collect owned pods (scheduler and worker) when the PolarsCluster is deleted", func() {
+		It("should garbage-collect owned pods (scheduler and worker) when the PolarsNanookCluster is deleted", func() {
 			const clusterName = "e2e-cluster-gc"
 			schedulerPod := schedulerPodNameForCluster(clusterName)
 
-			By("creating a PolarsCluster with a worker pool of 1 desired replica")
-			Expect(kubectlApply(polarsClusterManifest(clusterNamespace, clusterName, 1))).To(Succeed())
+			By("creating a PolarsNanookCluster with a worker pool of 1 desired replica")
+			Expect(kubectlApply(polarsNanookClusterManifest(clusterNamespace, clusterName, 1))).To(Succeed())
 
 			var selector string
 			By("waiting for its worker pod to be created")
@@ -475,8 +475,8 @@ var _ = Describe("Manager", Ordered, func() {
 				g.Expect(err).NotTo(HaveOccurred())
 			}, 3*time.Minute, time.Second).Should(Succeed())
 
-			By("deleting the PolarsCluster")
-			cmd := exec.Command("kubectl", "delete", "polarscluster", clusterName, "-n", clusterNamespace)
+			By("deleting the PolarsNanookCluster")
+			cmd := exec.Command("kubectl", "delete", "polarsnanookcluster", clusterName, "-n", clusterNamespace)
 			_, err := utils.Run(cmd)
 			Expect(err).NotTo(HaveOccurred())
 
@@ -501,8 +501,8 @@ var _ = Describe("Manager", Ordered, func() {
 			_, err := utils.Run(cmd)
 			Expect(err).NotTo(HaveOccurred())
 
-			By("creating a PolarsCluster with scheduler.serviceAccount.create=true and workerPool.serviceAccount.name set to the existing ServiceAccount")
-			Expect(kubectlApply(serviceAccountPolarsClusterManifest(clusterNamespace, serviceAccountE2EClusterName))).To(Succeed())
+			By("creating a PolarsNanookCluster with scheduler.serviceAccount.create=true and workerPool.serviceAccount.name set to the existing ServiceAccount")
+			Expect(kubectlApply(serviceAccountPolarsNanookClusterManifest(clusterNamespace, serviceAccountE2EClusterName))).To(Succeed())
 
 			schedulerPod := schedulerPodNameForCluster(serviceAccountE2EClusterName)
 			schedulerSAName := serviceAccountE2EClusterName + "-scheduler"
@@ -513,7 +513,7 @@ var _ = Describe("Manager", Ordered, func() {
 					"-o", "jsonpath={.metadata.ownerReferences[0].kind} {.metadata.ownerReferences[0].name}")
 				output, err := utils.Run(cmd)
 				g.Expect(err).NotTo(HaveOccurred())
-				g.Expect(output).To(Equal(fmt.Sprintf("PolarsCluster %s", serviceAccountE2EClusterName)))
+				g.Expect(output).To(Equal(fmt.Sprintf("PolarsNanookCluster %s", serviceAccountE2EClusterName)))
 			}, 2*time.Minute, time.Second).Should(Succeed())
 
 			By("verifying the scheduler pod runs as the created ServiceAccount")
@@ -545,8 +545,8 @@ var _ = Describe("Manager", Ordered, func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(strings.TrimSpace(output)).To(BeEmpty())
 
-			By("cleaning up the PolarsCluster and the pre-existing worker ServiceAccount")
-			cmd = exec.Command("kubectl", "delete", "polarscluster", serviceAccountE2EClusterName, "-n", clusterNamespace)
+			By("cleaning up the PolarsNanookCluster and the pre-existing worker ServiceAccount")
+			cmd = exec.Command("kubectl", "delete", "polarsnanookcluster", serviceAccountE2EClusterName, "-n", clusterNamespace)
 			_, err = utils.Run(cmd)
 			Expect(err).NotTo(HaveOccurred())
 
@@ -561,8 +561,8 @@ var _ = Describe("Manager", Ordered, func() {
 			routes := map[string]string{"grpcroute": schedulerRoute, "httproute": observatoryRoute}
 
 			AfterAll(func() {
-				By("deleting the routed PolarsCluster")
-				cmd := exec.Command("kubectl", "delete", "polarscluster", routeE2EClusterName,
+				By("deleting the routed PolarsNanookCluster")
+				cmd := exec.Command("kubectl", "delete", "polarsnanookcluster", routeE2EClusterName,
 					"-n", clusterNamespace, "--ignore-not-found")
 				_, _ = utils.Run(cmd)
 
@@ -572,7 +572,7 @@ var _ = Describe("Manager", Ordered, func() {
 			})
 
 			It("should report GatewayAPIUnavailable while the Gateway API CRDs are not installed", func() {
-				Expect(kubectlApply(routedPolarsClusterManifest(clusterNamespace, routeE2EClusterName))).To(Succeed())
+				Expect(kubectlApply(routedPolarsNanookClusterManifest(clusterNamespace, routeE2EClusterName))).To(Succeed())
 
 				Eventually(func(g Gomega) {
 					g.Expect(conditionField(clusterNamespace, routeE2EClusterName, "RoutesReady", "reason")).
@@ -593,7 +593,7 @@ var _ = Describe("Manager", Ordered, func() {
 							"jsonpath={.metadata.ownerReferences[0].kind} {.spec.hostnames[0]} {.spec.rules[0].backendRefs[0].name}")
 						output, err := utils.Run(cmd)
 						g.Expect(err).NotTo(HaveOccurred())
-						g.Expect(output).To(Equal(fmt.Sprintf("PolarsCluster %s.example.com %s", route, route)))
+						g.Expect(output).To(Equal(fmt.Sprintf("PolarsNanookCluster %s.example.com %s", route, route)))
 					}).Should(Succeed())
 				}
 
@@ -605,7 +605,7 @@ var _ = Describe("Manager", Ordered, func() {
 
 			It("should accept the checked-in Gateway API routes sample manifest", func() {
 				cmd := exec.Command("kubectl", "apply", "--dry-run=server", "-n", clusterNamespace,
-					"-f", "config/samples/nanook_v1_polarscluster_gateway_routes.yaml")
+					"-f", "config/samples/nanook_v1_polarsnanookcluster_gateway_routes.yaml")
 				_, err := utils.Run(cmd)
 				Expect(err).NotTo(HaveOccurred(), "The checked-in Gateway API routes sample manifest should be accepted")
 			})
@@ -622,9 +622,9 @@ var _ = Describe("Manager", Ordered, func() {
 				}).Should(Succeed())
 			})
 
-			It("should delete a route once it is unset, and garbage-collect the rest with the PolarsCluster", func() {
+			It("should delete a route once it is unset, and garbage-collect the rest with the PolarsNanookCluster", func() {
 				By("unsetting the scheduler's route")
-				cmd := exec.Command("kubectl", "patch", "polarscluster", routeE2EClusterName, "-n", clusterNamespace,
+				cmd := exec.Command("kubectl", "patch", "polarsnanookcluster", routeE2EClusterName, "-n", clusterNamespace,
 					"--type=json", "-p", `[{"op":"remove","path":"/spec/scheduler/services/scheduler/route"}]`)
 				_, err := utils.Run(cmd)
 				Expect(err).NotTo(HaveOccurred())
@@ -635,8 +635,8 @@ var _ = Describe("Manager", Ordered, func() {
 					g.Expect(err).To(HaveOccurred())
 				}).Should(Succeed())
 
-				By("deleting the PolarsCluster")
-				cmd = exec.Command("kubectl", "delete", "polarscluster", routeE2EClusterName, "-n", clusterNamespace)
+				By("deleting the PolarsNanookCluster")
+				cmd = exec.Command("kubectl", "delete", "polarsnanookcluster", routeE2EClusterName, "-n", clusterNamespace)
 				_, err = utils.Run(cmd)
 				Expect(err).NotTo(HaveOccurred())
 
@@ -668,8 +668,8 @@ var _ = Describe("Manager", Ordered, func() {
 			})
 
 			AfterAll(func() {
-				By("deleting the real-image PolarsCluster")
-				cmd := exec.Command("kubectl", "delete", "polarscluster", realImageClusterName,
+				By("deleting the real-image PolarsNanookCluster")
+				cmd := exec.Command("kubectl", "delete", "polarsnanookcluster", realImageClusterName,
 					"-n", clusterNamespace, "--ignore-not-found")
 				_, _ = utils.Run(cmd)
 
@@ -679,7 +679,7 @@ var _ = Describe("Manager", Ordered, func() {
 				_, _ = utils.Run(cmd)
 			})
 
-			itReconcilesWorkerPool(realImageSpecConfig, realImagePolarsClusterManifest(clusterNamespace, realImageClusterName), 1)
+			itReconcilesWorkerPool(realImageSpecConfig, realImagePolarsNanookClusterManifest(clusterNamespace, realImageClusterName), 1)
 			itCreatesAndReadiesSchedulerPod(realImageSpecConfig)
 			itSetsOverallReadyCondition(realImageSpecConfig)
 			itRecreatesDeletedScheduler(realImageSpecConfig)
@@ -698,8 +698,18 @@ var _ = Describe("Manager", Ordered, func() {
 				return utils.GetNonEmptyLines(output)
 			}
 
+			BeforeAll(func() {
+				cmd := exec.Command("helm", "template", "polars-k8s-operator", "--devel",
+					"--repo", "https://polars-inc.github.io/helm-charts", "--show-only", "templates/crds.yaml")
+				output, err := utils.Run(cmd)
+				Expect(err).NotTo(HaveOccurred())
+				if !strings.Contains(output, "kind: PolarsNanookCluster") {
+					Skip("the last release doesn't have the PolarsNanookCluster kind yet")
+				}
+			})
+
 			AfterAll(func() {
-				cmd := exec.Command("kubectl", append([]string{"delete", "polarscluster", "-n", clusterNamespace,
+				cmd := exec.Command("kubectl", append([]string{"delete", "polarsnanookcluster", "-n", clusterNamespace,
 					"--ignore-not-found"}, clusters...)...)
 				_, _ = utils.Run(cmd)
 			})
@@ -715,10 +725,10 @@ var _ = Describe("Manager", Ordered, func() {
 				_, err = utils.Run(cmd)
 				Expect(err).NotTo(HaveOccurred())
 
-				By("creating PolarsClusters with it")
-				Expect(kubectlApply(polarsClusterManifest(clusterNamespace, e2eUpgradeClusterName, 2))).To(Succeed())
+				By("creating PolarsNanookClusters with it")
+				Expect(kubectlApply(polarsNanookClusterManifest(clusterNamespace, e2eUpgradeClusterName, 2))).To(Succeed())
 				Expect(kubectlApply(mustMarshalManifest(
-					composedPolarsCluster(clusterNamespace, e2eUpgradeComposedClusterName, false)))).To(Succeed())
+					composedPolarsNanookCluster(clusterNamespace, e2eUpgradeComposedClusterName, false)))).To(Succeed())
 				var before []string
 				Eventually(func(g Gomega) {
 					before = podUIDs(g)
@@ -734,7 +744,7 @@ var _ = Describe("Manager", Ordered, func() {
 				By("waiting for it to report that it doesn't manage the clusters")
 				Eventually(func(g Gomega) {
 					for _, name := range clusters {
-						cmd := exec.Command("kubectl", "get", "polarscluster", name, "-n", clusterNamespace,
+						cmd := exec.Command("kubectl", "get", "polarsnanookcluster", name, "-n", clusterNamespace,
 							"-o", "jsonpath={.status.conditions[?(@.type=='Ready')].reason}")
 						reason, err := utils.Run(cmd)
 						g.Expect(err).NotTo(HaveOccurred())
@@ -746,7 +756,7 @@ var _ = Describe("Manager", Ordered, func() {
 			})
 
 			It("should leave nothing behind when they are deleted", func() {
-				cmd := exec.Command("kubectl", append([]string{"delete", "polarscluster", "-n", clusterNamespace}, clusters...)...)
+				cmd := exec.Command("kubectl", append([]string{"delete", "polarsnanookcluster", "-n", clusterNamespace}, clusters...)...)
 				_, err := utils.Run(cmd)
 				Expect(err).NotTo(HaveOccurred())
 
@@ -769,7 +779,7 @@ var _ = Describe("Manager", Ordered, func() {
 				Expect(err).NotTo(HaveOccurred())
 
 				// The manager namespace enforces the restricted Pod Security Standard, which
-				// the busybox PolarsClusters don't meet, so install into the clusters' namespace.
+				// the busybox PolarsNanookClusters don't meet, so install into the clusters' namespace.
 				// The first release kept the CRD, so this one leaves it alone.
 				By("installing the chart with rbac.namespaced=true")
 				cmd = exec.Command("make", "helm-deploy", fmt.Sprintf("IMG=%s", managerImage),
@@ -780,8 +790,8 @@ var _ = Describe("Manager", Ordered, func() {
 			})
 
 			AfterAll(func() {
-				By("deleting the namespaced-RBAC PolarsCluster")
-				cmd := exec.Command("kubectl", "delete", "polarscluster", namespacedRBACClusterName,
+				By("deleting the namespaced-RBAC PolarsNanookCluster")
+				cmd := exec.Command("kubectl", "delete", "polarsnanookcluster", namespacedRBACClusterName,
 					"-n", clusterNamespace, "--ignore-not-found")
 				_, _ = utils.Run(cmd)
 
@@ -790,8 +800,8 @@ var _ = Describe("Manager", Ordered, func() {
 				_, _ = utils.Run(cmd)
 			})
 
-			It("should reconcile an autoscaling PolarsCluster in its own namespace with a namespaced Role", func() {
-				Expect(kubectlApply(namespacedRBACPolarsClusterManifest(clusterNamespace, namespacedRBACClusterName))).
+			It("should reconcile an autoscaling PolarsNanookCluster in its own namespace with a namespaced Role", func() {
+				Expect(kubectlApply(namespacedRBACPolarsNanookClusterManifest(clusterNamespace, namespacedRBACClusterName))).
 					To(Succeed())
 
 				By("creating the scheduler's scaling Role, which needs the manager to hold its rules in this namespace")
@@ -861,7 +871,7 @@ type sharedSpecConfig struct {
 
 var busyboxSpecConfig = sharedSpecConfig{
 	namespace:     clusterNamespace,
-	clusterName:   e2ePolarsClusterName,
+	clusterName:   e2ePolarsNanookClusterName,
 	expectedImage: "busybox:latest",
 	readyTimeout:  1 * time.Minute,
 	pollInterval:  time.Second,
@@ -877,10 +887,10 @@ var realImageSpecConfig = sharedSpecConfig{
 
 func itReconcilesWorkerPool(cfg sharedSpecConfig, manifest string, replicas int) {
 	It("should reconcile the WorkerPool to the desired replica count", func() {
-		By(fmt.Sprintf("creating a PolarsCluster with a worker pool of %d desired replica(s)", replicas))
+		By(fmt.Sprintf("creating a PolarsNanookCluster with a worker pool of %d desired replica(s)", replicas))
 		Expect(kubectlApply(manifest)).To(Succeed())
 
-		By("waiting for PolarsCluster.status.workerPool.selector to be populated")
+		By("waiting for PolarsNanookCluster.status.workerPool.selector to be populated")
 		var selector string
 		Eventually(func(g Gomega) {
 			var err error
@@ -897,17 +907,17 @@ func itReconcilesWorkerPool(cfg sharedSpecConfig, manifest string, replicas int)
 			g.Expect(names).To(HaveEach(HavePrefix(cfg.clusterName + "-worker-")))
 		}).Should(Succeed())
 
-		By("verifying a worker pod was built from the expected image, owned by the PolarsCluster")
+		By("verifying a worker pod was built from the expected image, owned by the PolarsNanookCluster")
 		cmd := exec.Command("kubectl", "get", "pods", "-n", cfg.namespace,
 			"-l", selector,
 			"-o", "jsonpath={.items[0].spec.containers[0].image} {.items[0].metadata.ownerReferences[0].kind} {.items[0].metadata.ownerReferences[0].name}")
 		output, err := utils.Run(cmd)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(output).To(Equal(fmt.Sprintf("%s PolarsCluster %s", cfg.expectedImage, cfg.clusterName)))
+		Expect(output).To(Equal(fmt.Sprintf("%s PolarsNanookCluster %s", cfg.expectedImage, cfg.clusterName)))
 
-		By("verifying PolarsCluster.status.workerPool reflects the ready replica count")
+		By("verifying PolarsNanookCluster.status.workerPool reflects the ready replica count")
 		Eventually(func(g Gomega) {
-			cmd := exec.Command("kubectl", "get", "polarscluster", cfg.clusterName, "-n", cfg.namespace,
+			cmd := exec.Command("kubectl", "get", "polarsnanookcluster", cfg.clusterName, "-n", cfg.namespace,
 				"-o", "jsonpath={.status.workerPool.replicas} {.status.workerPool.readyReplicas}")
 			output, err := utils.Run(cmd)
 			g.Expect(err).NotTo(HaveOccurred())
@@ -920,13 +930,13 @@ func itCreatesAndReadiesSchedulerPod(cfg sharedSpecConfig) {
 	It("should create and ready the cluster's singleton scheduler pod", func() {
 		schedulerPod := schedulerPodNameForCluster(cfg.clusterName)
 
-		By("verifying the scheduler pod exists, owned by the PolarsCluster")
+		By("verifying the scheduler pod exists, owned by the PolarsNanookCluster")
 		Eventually(func(g Gomega) {
 			cmd := exec.Command("kubectl", "get", "pod", schedulerPod, "-n", cfg.namespace,
 				"-o", "jsonpath={.spec.containers[0].image} {.metadata.ownerReferences[0].kind} {.metadata.ownerReferences[0].name}")
 			output, err := utils.Run(cmd)
 			g.Expect(err).NotTo(HaveOccurred())
-			g.Expect(output).To(Equal(fmt.Sprintf("%s PolarsCluster %s", cfg.expectedImage, cfg.clusterName)))
+			g.Expect(output).To(Equal(fmt.Sprintf("%s PolarsNanookCluster %s", cfg.expectedImage, cfg.clusterName)))
 		}).Should(Succeed())
 
 		By("verifying the scheduler pod becomes Ready")
@@ -938,9 +948,9 @@ func itCreatesAndReadiesSchedulerPod(cfg sharedSpecConfig) {
 			g.Expect(output).To(Equal("True"))
 		}, cfg.readyTimeout, cfg.pollInterval).Should(Succeed())
 
-		By("verifying PolarsCluster.status.scheduler.ready and the SchedulerReady condition")
+		By("verifying PolarsNanookCluster.status.scheduler.ready and the SchedulerReady condition")
 		Eventually(func(g Gomega) {
-			cmd := exec.Command("kubectl", "get", "polarscluster", cfg.clusterName, "-n", cfg.namespace,
+			cmd := exec.Command("kubectl", "get", "polarsnanookcluster", cfg.clusterName, "-n", cfg.namespace,
 				"-o", "jsonpath={.status.scheduler.ready} {.status.conditions[?(@.type=='SchedulerReady')].status}")
 			output, err := utils.Run(cmd)
 			g.Expect(err).NotTo(HaveOccurred())
@@ -952,7 +962,7 @@ func itCreatesAndReadiesSchedulerPod(cfg sharedSpecConfig) {
 func itSetsOverallReadyCondition(cfg sharedSpecConfig) {
 	It("should set the overall Ready condition once the scheduler and worker pool are both ready", func() {
 		Eventually(func(g Gomega) {
-			cmd := exec.Command("kubectl", "get", "polarscluster", cfg.clusterName, "-n", cfg.namespace,
+			cmd := exec.Command("kubectl", "get", "polarsnanookcluster", cfg.clusterName, "-n", cfg.namespace,
 				"-o", "jsonpath={.status.conditions[?(@.type=='Ready')].status}")
 			output, err := utils.Run(cmd)
 			g.Expect(err).NotTo(HaveOccurred())
@@ -975,7 +985,7 @@ func itSetsOverallReadyCondition(cfg sharedSpecConfig) {
 // never composes a Pod for the broken component.
 func itRejectsInvalidPodTemplate(
 	component, conditionType, templateField string,
-	buildSpec func() nanookv1.PolarsClusterSpec,
+	buildSpec func() nanookv1.PolarsNanookClusterSpec,
 	verifyNoPod func(g Gomega, clusterName string),
 ) {
 	title := fmt.Sprintf("should record a Warning event and leave %s not Ready when the %s podTemplate is invalid",
@@ -983,13 +993,13 @@ func itRejectsInvalidPodTemplate(
 	It(title, func() {
 		clusterName := "e2e-cluster-invalid-" + component
 
-		cluster := newPolarsCluster(clusterNamespace, clusterName)
+		cluster := newPolarsNanookCluster(clusterNamespace, clusterName)
 		cluster.Spec = buildSpec()
 
-		By(fmt.Sprintf("creating a PolarsCluster with no %s podTemplate and no runtime configured", component))
+		By(fmt.Sprintf("creating a PolarsNanookCluster with no %s podTemplate and no runtime configured", component))
 		Expect(kubectlApply(mustMarshalManifest(cluster))).To(Succeed())
 		defer func() {
-			cmd := exec.Command("kubectl", "delete", "polarscluster", clusterName, "-n", clusterNamespace, "--ignore-not-found")
+			cmd := exec.Command("kubectl", "delete", "polarsnanookcluster", clusterName, "-n", clusterNamespace, "--ignore-not-found")
 			_, _ = utils.Run(cmd)
 		}()
 
@@ -998,7 +1008,7 @@ func itRejectsInvalidPodTemplate(
 			"jsonpath={.status.conditions[?(@.type=='%s')].reason} {.status.conditions[?(@.type=='Ready')].reason}",
 			conditionType)
 		Eventually(func(g Gomega) {
-			cmd := exec.Command("kubectl", "get", "polarscluster", clusterName, "-n", clusterNamespace, "-o", jsonPath)
+			cmd := exec.Command("kubectl", "get", "polarsnanookcluster", clusterName, "-n", clusterNamespace, "-o", jsonPath)
 			output, err := utils.Run(cmd)
 			g.Expect(err).NotTo(HaveOccurred())
 			g.Expect(output).To(Equal("InvalidPodTemplate InvalidPodTemplate"))
@@ -1020,8 +1030,8 @@ func itRejectsInvalidPodTemplate(
 
 func itScalesTheWorkerPool(cfg sharedSpecConfig, direction string, to int) {
 	It(fmt.Sprintf("should scale the WorkerPool %s to %d ready worker(s)", direction, to), func() {
-		By(fmt.Sprintf("patching PolarsCluster.spec.workerPool.replicas to %d", to))
-		cmd := exec.Command("kubectl", "patch", "polarscluster", cfg.clusterName, "-n", cfg.namespace,
+		By(fmt.Sprintf("patching PolarsNanookCluster.spec.workerPool.replicas to %d", to))
+		cmd := exec.Command("kubectl", "patch", "polarsnanookcluster", cfg.clusterName, "-n", cfg.namespace,
 			"--type=merge",
 			"-p", fmt.Sprintf(`{"spec":{"workerPool":{"replicas":%d}}}`, to))
 		_, err := utils.Run(cmd)
@@ -1038,9 +1048,9 @@ func itScalesTheWorkerPool(cfg sharedSpecConfig, direction string, to int) {
 			g.Expect(names).To(HaveLen(to))
 		}, cfg.readyTimeout, cfg.pollInterval).Should(Succeed())
 
-		By("verifying PolarsCluster.status.workerPool reflects the new ready replica count")
+		By("verifying PolarsNanookCluster.status.workerPool reflects the new ready replica count")
 		Eventually(func(g Gomega) {
-			cmd := exec.Command("kubectl", "get", "polarscluster", cfg.clusterName, "-n", cfg.namespace,
+			cmd := exec.Command("kubectl", "get", "polarsnanookcluster", cfg.clusterName, "-n", cfg.namespace,
 				"-o", "jsonpath={.status.workerPool.replicas} {.status.workerPool.readyReplicas}")
 			output, err := utils.Run(cmd)
 			g.Expect(err).NotTo(HaveOccurred())
@@ -1049,7 +1059,7 @@ func itScalesTheWorkerPool(cfg sharedSpecConfig, direction string, to int) {
 
 		By("verifying the cluster's overall Ready condition holds")
 		Eventually(func(g Gomega) {
-			cmd := exec.Command("kubectl", "get", "polarscluster", cfg.clusterName, "-n", cfg.namespace,
+			cmd := exec.Command("kubectl", "get", "polarsnanookcluster", cfg.clusterName, "-n", cfg.namespace,
 				"-o", "jsonpath={.status.conditions[?(@.type=='Ready')].status}")
 			output, err := utils.Run(cmd)
 			g.Expect(err).NotTo(HaveOccurred())
@@ -1085,7 +1095,7 @@ func itRecreatesDeletedScheduler(cfg sharedSpecConfig) {
 
 		By("verifying the replacement scheduler becomes ready and the cluster returns to Ready")
 		Eventually(func(g Gomega) {
-			cmd := exec.Command("kubectl", "get", "polarscluster", cfg.clusterName, "-n", cfg.namespace,
+			cmd := exec.Command("kubectl", "get", "polarsnanookcluster", cfg.clusterName, "-n", cfg.namespace,
 				"-o", "jsonpath={.status.scheduler.ready} {.status.conditions[?(@.type=='Ready')].status}")
 			output, err := utils.Run(cmd)
 			g.Expect(err).NotTo(HaveOccurred())
@@ -1099,7 +1109,7 @@ func itAutoscalesForQueries(cfg sharedSpecConfig) {
 		name := realImageAutoscalingClusterName
 		schedulerPod := schedulerPodNameForCluster(name)
 		clusterField := func(g Gomega, path string) string {
-			cmd := exec.Command("kubectl", "get", "polarscluster", name, "-n", cfg.namespace, "-o", "jsonpath="+path)
+			cmd := exec.Command("kubectl", "get", "polarsnanookcluster", name, "-n", cfg.namespace, "-o", "jsonpath="+path)
 			output, err := utils.Run(cmd)
 			g.Expect(err).NotTo(HaveOccurred())
 			return output
@@ -1113,10 +1123,10 @@ func itAutoscalesForQueries(cfg sharedSpecConfig) {
 			return names
 		}
 
-		By("creating an autoscaling PolarsCluster between 0 and 2 workers")
-		Expect(kubectlApply(realImageAutoscalingPolarsClusterManifest(cfg.namespace, name))).To(Succeed())
+		By("creating an autoscaling PolarsNanookCluster between 0 and 2 workers")
+		Expect(kubectlApply(realImageAutoscalingPolarsNanookClusterManifest(cfg.namespace, name))).To(Succeed())
 		DeferCleanup(func() {
-			cmd := exec.Command("kubectl", "delete", "polarscluster", name, "-n", cfg.namespace, "--ignore-not-found")
+			cmd := exec.Command("kubectl", "delete", "polarsnanookcluster", name, "-n", cfg.namespace, "--ignore-not-found")
 			_, _ = utils.Run(cmd)
 		})
 
@@ -1172,7 +1182,7 @@ func itAutoscalesForQueries(cfg sharedSpecConfig) {
 	})
 }
 
-const e2ePolarsClusterName = "e2e-cluster"
+const e2ePolarsNanookClusterName = "e2e-cluster"
 
 const e2eUpgradeClusterName = "e2e-cluster-upgrade"
 const e2eUpgradeComposedClusterName = "e2e-cluster-upgrade-composed"
@@ -1207,12 +1217,12 @@ const routeE2EClusterName = "e2e-cluster-routes"
 const existingWorkerServiceAccountName = "e2e-existing-worker-sa"
 const namespacedRBACClusterName = "e2e-cluster-namespaced-rbac"
 
-// namespacedRBACPolarsClusterManifest enables autoscaling so the operator also
+// namespacedRBACPolarsNanookClusterManifest enables autoscaling so the operator also
 // creates the scheduler's ServiceAccount, Role and RoleBinding. Version
 // "latest" clears the autoscaling version minimum, which the CRD's default
 // version is below.
-func namespacedRBACPolarsClusterManifest(ns, name string) string {
-	cluster := busyboxPolarsCluster(ns, name, 0)
+func namespacedRBACPolarsNanookClusterManifest(ns, name string) string {
+	cluster := busyboxPolarsNanookCluster(ns, name, 0)
 	cluster.Spec.Version = nanookv1.LatestVersion
 	cluster.Spec.WorkerPool.MinReplicas = ptr.To[int32](0)
 	cluster.Spec.WorkerPool.MaxReplicas = ptr.To[int32](1)
@@ -1220,8 +1230,8 @@ func namespacedRBACPolarsClusterManifest(ns, name string) string {
 	return mustMarshalManifest(cluster)
 }
 
-func composedPolarsCluster(ns, name string, imageVolume bool) *nanookv1.PolarsCluster {
-	cluster := busyboxPolarsCluster(ns, name, 1)
+func composedPolarsNanookCluster(ns, name string, imageVolume bool) *nanookv1.PolarsNanookCluster {
+	cluster := busyboxPolarsNanookCluster(ns, name, 1)
 	cluster.Spec.Runtime = &nanookv1.RuntimeSpec{
 		Composed: nanookv1.ComposedRuntimeSpec{
 			Dist: &nanookv1.ImageSpec{
@@ -1241,7 +1251,7 @@ func composedPolarsCluster(ns, name string, imageVolume bool) *nanookv1.PolarsCl
 	return cluster
 }
 
-func mustMarshalManifest(cluster *nanookv1.PolarsCluster) string {
+func mustMarshalManifest(cluster *nanookv1.PolarsNanookCluster) string {
 	out, err := yaml.Marshal(cluster)
 	if err != nil {
 		panic(err)
@@ -1249,11 +1259,11 @@ func mustMarshalManifest(cluster *nanookv1.PolarsCluster) string {
 	return string(out)
 }
 
-func newPolarsCluster(ns, name string) *nanookv1.PolarsCluster {
-	return &nanookv1.PolarsCluster{
+func newPolarsNanookCluster(ns, name string) *nanookv1.PolarsNanookCluster {
+	return &nanookv1.PolarsNanookCluster{
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: nanookv1.GroupVersion.String(),
-			Kind:       "PolarsCluster",
+			Kind:       "PolarsNanookCluster",
 		},
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
 	}
@@ -1289,9 +1299,9 @@ func busyboxPodTemplate(containerName string) corev1.PodTemplateSpec {
 	}
 }
 
-func busyboxPolarsCluster(ns, name string, replicas int32) *nanookv1.PolarsCluster {
-	cluster := newPolarsCluster(ns, name)
-	cluster.Spec = nanookv1.PolarsClusterSpec{
+func busyboxPolarsNanookCluster(ns, name string, replicas int32) *nanookv1.PolarsNanookCluster {
+	cluster := newPolarsNanookCluster(ns, name)
+	cluster.Spec = nanookv1.PolarsNanookClusterSpec{
 		License: nanookv1.LicenseSpec{
 			OnPrem: &nanookv1.LicenseOnPremSpec{
 				ClientID:     fieldRefValue("metadata.name"),
@@ -1310,8 +1320,8 @@ func busyboxPolarsCluster(ns, name string, replicas int32) *nanookv1.PolarsClust
 	return cluster
 }
 
-func polarsClusterManifest(ns, name string, poolReplicas int) string {
-	cluster := busyboxPolarsCluster(ns, name, int32(poolReplicas))
+func polarsNanookClusterManifest(ns, name string, poolReplicas int) string {
+	cluster := busyboxPolarsNanookCluster(ns, name, int32(poolReplicas))
 	cluster.Spec.Version = "0.8.4"
 	cluster.Spec.WorkerPool.MinReplicas = ptr.To[int32](0)
 	cluster.Spec.WorkersPerQuery = &nanookv1.WorkersPerQuerySpec{Default: ptr.To[int32](1)}
@@ -1326,15 +1336,15 @@ func polarsClusterManifest(ns, name string, poolReplicas int) string {
 	return mustMarshalManifest(cluster)
 }
 
-func serviceAccountPolarsClusterManifest(ns, name string) string {
-	cluster := busyboxPolarsCluster(ns, name, 1)
+func serviceAccountPolarsNanookClusterManifest(ns, name string) string {
+	cluster := busyboxPolarsNanookCluster(ns, name, 1)
 	cluster.Spec.Scheduler.ServiceAccount = &nanookv1.ServiceAccountSpec{Create: true}
 	cluster.Spec.WorkerPool.ServiceAccount = &nanookv1.ServiceAccountSpec{Name: existingWorkerServiceAccountName}
 	return mustMarshalManifest(cluster)
 }
 
-func routedPolarsClusterManifest(ns, name string) string {
-	cluster := busyboxPolarsCluster(ns, name, 1)
+func routedPolarsNanookClusterManifest(ns, name string) string {
+	cluster := busyboxPolarsNanookCluster(ns, name, 1)
 	route := func(hostname string) *nanookv1.ExposedServiceConfig {
 		return &nanookv1.ExposedServiceConfig{
 			Route: &nanookv1.RouteSpec{
@@ -1354,16 +1364,16 @@ func routedPolarsClusterManifest(ns, name string) string {
 	return mustMarshalManifest(cluster)
 }
 
-func realImagePolarsClusterManifest(ns, name string) string {
-	return mustMarshalManifest(realImagePolarsCluster(ns, name))
+func realImagePolarsNanookClusterManifest(ns, name string) string {
+	return mustMarshalManifest(realImagePolarsNanookCluster(ns, name))
 }
 
-// realImageAutoscalingPolarsClusterManifest zeroes replicas, which drops it
+// realImageAutoscalingPolarsNanookClusterManifest zeroes replicas, which drops it
 // from the manifest: the scheduler owns it, and the pool starts empty. Version
 // "latest" clears the autoscaling version minimum, which the CRD's default
 // version is below.
-func realImageAutoscalingPolarsClusterManifest(ns, name string) string {
-	cluster := realImagePolarsCluster(ns, name)
+func realImageAutoscalingPolarsNanookClusterManifest(ns, name string) string {
+	cluster := realImagePolarsNanookCluster(ns, name)
 	cluster.Spec.Version = nanookv1.LatestVersion
 	cluster.Spec.WorkerPool.Replicas = 0
 	cluster.Spec.WorkerPool.MinReplicas = ptr.To[int32](0)
@@ -1372,9 +1382,9 @@ func realImageAutoscalingPolarsClusterManifest(ns, name string) string {
 	return mustMarshalManifest(cluster)
 }
 
-func realImagePolarsCluster(ns, name string) *nanookv1.PolarsCluster {
-	cluster := newPolarsCluster(ns, name)
-	cluster.Spec = nanookv1.PolarsClusterSpec{
+func realImagePolarsNanookCluster(ns, name string) *nanookv1.PolarsNanookCluster {
+	cluster := newPolarsNanookCluster(ns, name)
+	cluster.Spec = nanookv1.PolarsNanookClusterSpec{
 		AcceptEula: true,
 		License: nanookv1.LicenseSpec{
 			OnPremEnterprise: &nanookv1.LicenseOnPremEnterpriseSpec{
@@ -1490,13 +1500,13 @@ func acceptRoute(ns, kind, name string) error {
 }
 
 func conditionField(ns, clusterName, condType, field string) (string, error) {
-	cmd := exec.Command("kubectl", "get", "polarscluster", clusterName, "-n", ns,
+	cmd := exec.Command("kubectl", "get", "polarsnanookcluster", clusterName, "-n", ns,
 		"-o", fmt.Sprintf("jsonpath={.status.conditions[?(@.type=='%s')].%s}", condType, field))
 	return utils.Run(cmd)
 }
 
 func selectorForWorkerPool(ns, clusterName string) (string, error) {
-	cmd := exec.Command("kubectl", "get", "polarscluster", clusterName, "-n", ns,
+	cmd := exec.Command("kubectl", "get", "polarsnanookcluster", clusterName, "-n", ns,
 		"-o", "jsonpath={.status.workerPool.selector}")
 	return utils.Run(cmd)
 }

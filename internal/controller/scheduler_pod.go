@@ -23,7 +23,7 @@ const (
 // is strategic-merged onto the computed pod, so whatever it sets overrides
 // the operator's. The template is optional when a runtime is configured.
 // Callers set the owner reference before creating.
-func BuildSchedulerPodTemplate(cluster *nanookv1.PolarsCluster) (corev1.Pod, error) {
+func BuildSchedulerPodTemplate(cluster *nanookv1.PolarsNanookCluster) (corev1.Pod, error) {
 	var base corev1.PodTemplateSpec
 	if s := cluster.Spec.Scheduler; s != nil && s.PodTemplate != nil {
 		base = *s.PodTemplate
@@ -57,7 +57,7 @@ func BuildSchedulerPodTemplate(cluster *nanookv1.PolarsCluster) (corev1.Pod, err
 }
 
 // computedSchedulerPodSpec builds the merge patch derived from the cluster spec.
-func computedSchedulerPodSpec(cluster *nanookv1.PolarsCluster, containerName string, injectProbe bool) corev1.PodSpec {
+func computedSchedulerPodSpec(cluster *nanookv1.PolarsNanookCluster, containerName string, injectProbe bool) corev1.PodSpec {
 	spec := cluster.Spec
 
 	b := newEnvBuilder()
@@ -110,7 +110,7 @@ func computedSchedulerPodSpec(cluster *nanookv1.PolarsCluster, containerName str
 	}, licenseMounts...)
 
 	if autoscalingEnabled(cluster) {
-		// The autoscaler reads replicas and its bounds from this PolarsCluster,
+		// The autoscaler reads replicas and its bounds from this PolarsNanookCluster,
 		// so they stay out of the pod spec and scaling doesn't restart the
 		// scheduler.
 		k8s := cublet.Section("scaling").Section("kubernetes")
@@ -180,7 +180,7 @@ func computedSchedulerPodSpec(cluster *nanookv1.PolarsCluster, containerName str
 
 // schedulerLicenseConfig maps the license config to scheduler env (appended
 // to cublet) and volumes/mounts.
-func schedulerLicenseConfig(cublet *envBuilder, cluster *nanookv1.PolarsCluster) ([]corev1.Volume, []corev1.VolumeMount) {
+func schedulerLicenseConfig(cublet *envBuilder, cluster *nanookv1.PolarsNanookCluster) ([]corev1.Volume, []corev1.VolumeMount) {
 	licenseSpec := cluster.Spec.License
 	license := cublet.Section("license")
 
@@ -216,7 +216,7 @@ func schedulerLicenseConfig(cublet *envBuilder, cluster *nanookv1.PolarsCluster)
 
 // observatoryDataVolume backs /app/observatory_data with the referenced PVC
 // when configured, else an emptyDir.
-func observatoryDataVolume(cluster *nanookv1.PolarsCluster) corev1.Volume {
+func observatoryDataVolume(cluster *nanookv1.PolarsNanookCluster) corev1.Volume {
 	if o := cluster.Spec.Observatory; o != nil && o.PersistentVolumeClaim != nil {
 		return pvcRefVolume(observatoryDataVolumeName, o.PersistentVolumeClaim)
 	}
@@ -226,7 +226,7 @@ func observatoryDataVolume(cluster *nanookv1.PolarsCluster) corev1.Volume {
 	}
 }
 
-func observatoryMaxMetricsBytes(cluster *nanookv1.PolarsCluster) int64 {
+func observatoryMaxMetricsBytes(cluster *nanookv1.PolarsNanookCluster) int64 {
 	if o := cluster.Spec.Observatory; o != nil && o.MaxMetricsBytesTotal != 0 {
 		return o.MaxMetricsBytesTotal
 	}

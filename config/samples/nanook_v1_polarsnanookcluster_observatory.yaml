@@ -4,7 +4,7 @@
 # access) to persist profiling data across restarts. The operator does not
 # create the claim; provision it separately first.
 apiVersion: nanook.polars.io/v1
-kind: PolarsCluster
+kind: PolarsNanookCluster
 metadata:
   name: polars-observatory
 spec:

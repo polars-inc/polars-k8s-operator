@@ -46,7 +46,7 @@ help: ## Display this help.
 .PHONY: manifests
 manifests: controller-gen ## Generate WebhookConfiguration, ClusterRole and CustomResourceDefinition objects.
 	"$(CONTROLLER_GEN)" rbac:roleName=manager-role crd:generateEmbeddedObjectMeta=true,allowDangerousTypes=true webhook paths="./..." output:crd:artifacts:config=config/crd/bases
-	go run ./hack/immutable-spec config/crd/bases/nanook.polars.io_polarsclusters.yaml
+	go run ./hack/immutable-spec config/crd/bases/nanook.polars.io_polarsnanookclusters.yaml
 
 .PHONY: generate
 generate: controller-gen ## Generate code containing DeepCopy, DeepCopyInto, and DeepCopyObject method implementations.

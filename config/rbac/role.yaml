@@ -51,7 +51,7 @@ rules:
 - apiGroups:
   - nanook.polars.io
   resources:
-  - polarsclusters
+  - polarsnanookclusters
   verbs:
   - create
   - delete
@@ -64,13 +64,13 @@ rules:
 - apiGroups:
   - nanook.polars.io
   resources:
-  - polarsclusters/finalizers
+  - polarsnanookclusters/finalizers
   verbs:
   - update
 - apiGroups:
   - nanook.polars.io
   resources:
-  - polarsclusters/status
+  - polarsnanookclusters/status
   verbs:
   - get
   - patch

@@ -9,7 +9,7 @@
 Package v1 contains API Schema definitions for the compute v1 API group.
 
 ### Resource Types
-- [PolarsCluster](#polarscluster)
+- [PolarsNanookCluster](#polarsnanookcluster)
 
 
 
@@ -78,7 +78,7 @@ _Validation:_
 - ExactlyOneOf: [s3 abs gcs sharedFilesystem]
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -169,7 +169,7 @@ CheckpointSpec configures checkpointing of queries.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -277,7 +277,7 @@ dashboard.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -382,7 +382,7 @@ _Validation:_
 - ExactlyOneOf: [onPrem onPremEnterprise cloud]
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -400,7 +400,7 @@ LineageSpec exports query lineage events to an external endpoint.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -467,7 +467,7 @@ _Validation:_
 - Enum: [off error warn info debug trace]
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description |
 | --- | --- |
@@ -488,7 +488,7 @@ ObservatorySpec configures the observatory dashboard.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -536,11 +536,11 @@ _Appears in:_
 | `claimName` _string_ | ClaimName is the name of the existing PersistentVolumeClaim. |  |  |
 
 
-#### PolarsCluster
+#### PolarsNanookCluster
 
 
 
-PolarsCluster is the Schema for the polarsclusters API
+PolarsNanookCluster is the Schema for the polarsnanookclusters API
 
 
 
@@ -549,22 +549,22 @@ PolarsCluster is the Schema for the polarsclusters API
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `apiVersion` _string_ | `nanook.polars.io/v1` | | |
-| `kind` _string_ | `PolarsCluster` | | |
+| `kind` _string_ | `PolarsNanookCluster` | | |
 | `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
-| `spec` _[PolarsClusterSpec](#polarsclusterspec)_ | spec defines the desired state of PolarsCluster |  | Required: \{\} <br /> |
-| `status` _[PolarsClusterStatus](#polarsclusterstatus)_ | status defines the observed state of PolarsCluster |  | Optional: \{\} <br /> |
+| `spec` _[PolarsNanookClusterSpec](#polarsnanookclusterspec)_ | spec defines the desired state of PolarsNanookCluster |  | Required: \{\} <br /> |
+| `status` _[PolarsNanookClusterStatus](#polarsnanookclusterstatus)_ | status defines the observed state of PolarsNanookCluster |  | Optional: \{\} <br /> |
 
 
-#### PolarsClusterSpec
+#### PolarsNanookClusterSpec
 
 
 
-PolarsClusterSpec defines the desired state of PolarsCluster
+PolarsNanookClusterSpec defines the desired state of PolarsNanookCluster
 
 
 
 _Appears in:_
-- [PolarsCluster](#polarscluster)
+- [PolarsNanookCluster](#polarsnanookcluster)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -590,20 +590,20 @@ _Appears in:_
 | `workersPerQuery` _[WorkersPerQuerySpec](#workersperqueryspec)_ | WorkersPerQuery sets how many workers each query uses. |  | Optional: \{\} <br /> |
 
 
-#### PolarsClusterStatus
+#### PolarsNanookClusterStatus
 
 
 
-PolarsClusterStatus defines the observed state of PolarsCluster.
+PolarsNanookClusterStatus defines the observed state of PolarsNanookCluster.
 
 
 
 _Appears in:_
-- [PolarsCluster](#polarscluster)
+- [PolarsNanookCluster](#polarsnanookcluster)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/#condition-v1-meta) array_ | conditions represent the current state of the PolarsCluster resource.<br />Each condition has a unique type and reflects the status of a specific aspect of the resource.<br />Standard condition types include:<br />- "Available": the resource is fully functional<br />- "Progressing": the resource is being created or updated<br />- "Degraded": the resource failed to reach or maintain its desired state<br />The status of each condition is one of True, False, or Unknown. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/#condition-v1-meta) array_ | conditions represent the current state of the PolarsNanookCluster resource.<br />Each condition has a unique type and reflects the status of a specific aspect of the resource.<br />Standard condition types include:<br />- "Available": the resource is fully functional<br />- "Progressing": the resource is being created or updated<br />- "Degraded": the resource failed to reach or maintain its desired state<br />The status of each condition is one of True, False, or Unknown. |  | Optional: \{\} <br /> |
 | `operatorVersion` _string_ | OperatorVersion is the version of the operator that created this<br />cluster. Other versions leave the cluster as it is and report<br />OperatorVersionMismatch: it keeps running, but isn't scaled or repaired. |  | Optional: \{\} <br /> |
 | `observedGeneration` _integer_ | ObservedGeneration is the most recent spec generation reflected by<br />this status. Clients should treat the status as stale while it trails<br />metadata.generation. |  | Optional: \{\} <br /> |
 | `scheduler` _[SchedulerStatus](#schedulerstatus)_ | Scheduler is the observed state of the scheduler. |  | Optional: \{\} <br /> |
@@ -651,7 +651,7 @@ RuntimeSpec selects how the Polars runtime is provided.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -686,25 +686,25 @@ SchedulerSpec configures the cluster's scheduler pod and its Services.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `services` _[SchedulerServicesSpec](#schedulerservicesspec)_ | Services configures the Services exposing the scheduler's ports. |  | Optional: \{\} <br /> |
 | `podTemplate` _[PodTemplateSpec](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/#podtemplatespec-v1-core)_ | PodTemplate customizes the scheduler pod; it is merged into the pod<br />the operator composes. Like a StatefulSet's, its restartPolicy must be<br />Always: a scheduler pod that fails is deleted and created again. |  | Optional: \{\} <br /> |
-| `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount configures the ServiceAccount the scheduler pod runs<br />as. Defaults to the namespace's default ServiceAccount when unset.<br />With autoscaling it instead defaults to "<cluster>-scheduler", created<br />by the operator, and the operator binds the scheduler's ServiceAccount<br />to a Role that lets it read and update this PolarsCluster. |  | Optional: \{\} <br /> |
+| `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount configures the ServiceAccount the scheduler pod runs<br />as. Defaults to the namespace's default ServiceAccount when unset.<br />With autoscaling it instead defaults to "<cluster>-scheduler", created<br />by the operator, and the operator binds the scheduler's ServiceAccount<br />to a Role that lets it read and update this PolarsNanookCluster. |  | Optional: \{\} <br /> |
 
 
 #### SchedulerStatus
 
 
 
-SchedulerStatus is the observed state of a PolarsCluster's scheduler.
+SchedulerStatus is the observed state of a PolarsNanookCluster's scheduler.
 
 
 
 _Appears in:_
-- [PolarsClusterStatus](#polarsclusterstatus)
+- [PolarsNanookClusterStatus](#polarsnanookclusterstatus)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -853,7 +853,7 @@ TelemetrySpec configures exporting the cluster's telemetry.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -900,21 +900,21 @@ _Appears in:_
 
 
 
-WorkerPoolDeclaration defines the desired state of a PolarsCluster's worker
+WorkerPoolDeclaration defines the desired state of a PolarsNanookCluster's worker
 pool. Changing anything but the replica fields replaces all workers at once,
 which interrupts running queries.
 
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `podTemplate` _[PodTemplateSpec](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/#podtemplatespec-v1-core)_ | PodTemplate customizes the worker pods; it is merged into the pod<br />the operator composes. Like a ReplicaSet's, its restartPolicy must be<br />Always: a worker pod that fails is replaced by a new one, and the<br />failed pod is left in place for inspection. |  | Optional: \{\} <br /> |
 | `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount configures the ServiceAccount the worker pods run as.<br />Defaults to the namespace's default ServiceAccount when unset. |  | Optional: \{\} <br /> |
 | `replicas` _integer_ | Replicas is the desired number of worker pods. With autoscaling the<br />scheduler updates it, so leave it out of manifests that get re-applied<br />(e.g. by GitOps), which would otherwise reset the scheduler's choice. | 0 | Minimum: 0 <br />Optional: \{\} <br /> |
-| `minReplicas` _integer_ | MinReplicas enables autoscaling: the scheduler resizes the pool<br />between minReplicas and maxReplicas to match the worker demand of<br />running queries. Requires workersPerQuery.default and Polars<br />on-premises 0.8.4 or later. The scheduler updates this PolarsCluster<br />through its ServiceAccount token, which must stay mounted. |  | Minimum: 0 <br />Optional: \{\} <br /> |
+| `minReplicas` _integer_ | MinReplicas enables autoscaling: the scheduler resizes the pool<br />between minReplicas and maxReplicas to match the worker demand of<br />running queries. Requires workersPerQuery.default and Polars<br />on-premises 0.8.4 or later. The scheduler updates this PolarsNanookCluster<br />through its ServiceAccount token, which must stay mounted. |  | Minimum: 0 <br />Optional: \{\} <br /> |
 | `maxReplicas` _integer_ | MaxReplicas is the most workers autoscaling scales up to. Unbounded<br />when unset. |  | Minimum: 0 <br />Optional: \{\} <br /> |
 | `workersToKeep` _string array_ | WorkersToKeep names worker pods to spare when scaling down, unless<br />replicas drops below their count. The autoscaler sets it to the<br />workers running queries. |  | Optional: \{\} <br /> |
 | `heartBeatInterval` _[Duration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.36/#duration-v1-meta)_ | HeartBeatInterval between workers and the scheduler. Defaults to 5s. |  | Optional: \{\} <br /> |
@@ -928,12 +928,12 @@ _Appears in:_
 
 
 
-WorkerPoolStatus is the observed state of a PolarsCluster's worker pool.
+WorkerPoolStatus is the observed state of a PolarsNanookCluster's worker pool.
 
 
 
 _Appears in:_
-- [PolarsClusterStatus](#polarsclusterstatus)
+- [PolarsNanookClusterStatus](#polarsnanookclusterstatus)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -951,7 +951,7 @@ WorkersPerQuerySpec sets how many workers each query uses.
 
 
 _Appears in:_
-- [PolarsClusterSpec](#polarsclusterspec)
+- [PolarsNanookClusterSpec](#polarsnanookclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |

@@ -1,14 +1,12 @@
-# Shuffle data on object storage instead of local disk. This is used only
-# during query execution. Local (emptyDir/ephemeral volume) storage is
-# recommended for performance; object storage is an alternative when you
-# lack fast local disks. Shown here for AWS S3 — Azure Blob Storage and
-# Google Cloud Storage work the same way via workerPool.shuffleData.abs /
-# .gcs, whose "endpoint" URI scheme (az://, gs://) and option key names
-# differ (see docs/api.md).
+# Checkpointing periodically saves completed query stages so long-running
+# queries can resume after a failure instead of restarting from scratch.
+# The checkpoint location must be durable and shared across all workers —
+# object storage or a shared filesystem, never "local". Shown here for
+# AWS S3 — checkpoint.data.abs / .gcs follow the same shape.
 apiVersion: nanook.polars.io/v1
-kind: PolarsCluster
+kind: PolarsNanookCluster
 metadata:
-  name: polars-shuffle-object-storage
+  name: polars-checkpoint
 spec:
   acceptEula: true
   license:
@@ -17,9 +15,9 @@ spec:
       secretProperty: license.json
   runtime:
     composed: {}
-  workerPool:
-    replicas: 2
-    shuffleData:
+  checkpoint:
+    period: "5m"
+    data:
       s3:
         endpoint: "s3://my-storage-location/path/to/dir"
         options:
@@ -33,3 +31,5 @@ spec:
               secretKeyRef:
                 name: my-s3-secret
                 key: secretAccessKey
+  workerPool:
+    replicas: 2

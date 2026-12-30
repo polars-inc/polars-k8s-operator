@@ -30,11 +30,11 @@ const (
 	testPre090Version = "0.8.7"
 )
 
-func schedulerCluster(extra corev1.Container) *nanookv1.PolarsCluster {
+func schedulerCluster(extra corev1.Container) *nanookv1.PolarsNanookCluster {
 	extra.Name = testMainContainerName
-	return &nanookv1.PolarsCluster{
+	return &nanookv1.PolarsNanookCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: testClusterName, Namespace: testClusterNamespace},
-		Spec: nanookv1.PolarsClusterSpec{
+		Spec: nanookv1.PolarsNanookClusterSpec{
 			Scheduler: &nanookv1.SchedulerSpec{
 				PodTemplate: &corev1.PodTemplateSpec{
 					Spec: corev1.PodSpec{
@@ -136,8 +136,8 @@ func TestBuildSchedulerPodTemplate_PreservesUserFields(t *testing.T) {
 func TestBuildSchedulerPodTemplate_PreservesSidecarContainer(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := &nanookv1.PolarsCluster{
-		Spec: nanookv1.PolarsClusterSpec{
+	cluster := &nanookv1.PolarsNanookCluster{
+		Spec: nanookv1.PolarsNanookClusterSpec{
 			Scheduler: &nanookv1.SchedulerSpec{
 				PodTemplate: &corev1.PodTemplateSpec{
 					Spec: corev1.PodSpec{
@@ -210,8 +210,8 @@ func TestBuildSchedulerPodTemplate_AnonymousResultsS3Options(t *testing.T) {
 func TestBuildSchedulerPodTemplate_NoContainers(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := &nanookv1.PolarsCluster{
-		Spec: nanookv1.PolarsClusterSpec{
+	cluster := &nanookv1.PolarsNanookCluster{
+		Spec: nanookv1.PolarsNanookClusterSpec{
 			Scheduler: &nanookv1.SchedulerSpec{
 				PodTemplate: &corev1.PodTemplateSpec{
 					Spec: corev1.PodSpec{Containers: []corev1.Container{}},
@@ -227,9 +227,9 @@ func TestBuildSchedulerPodTemplate_NoContainers(t *testing.T) {
 func TestBuildSchedulerPodTemplate_ComposedRuntime(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := &nanookv1.PolarsCluster{
+	cluster := &nanookv1.PolarsNanookCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: testClusterName, Namespace: testClusterNamespace},
-		Spec: nanookv1.PolarsClusterSpec{
+		Spec: nanookv1.PolarsNanookClusterSpec{
 			Runtime: &nanookv1.RuntimeSpec{
 				Composed: nanookv1.ComposedRuntimeSpec{
 					Dist:         &nanookv1.ImageSpec{Tag: testDistTag},
@@ -368,9 +368,9 @@ func TestClusterVersion_OOMKillThresholdMinimum(t *testing.T) {
 func TestBuildSchedulerPodTemplate_ComposedRuntimeVersionFallback(t *testing.T) {
 	g := NewWithT(t)
 
-	cluster := &nanookv1.PolarsCluster{
+	cluster := &nanookv1.PolarsNanookCluster{
 		ObjectMeta: metav1.ObjectMeta{Name: testClusterName, Namespace: testClusterNamespace},
-		Spec: nanookv1.PolarsClusterSpec{
+		Spec: nanookv1.PolarsNanookClusterSpec{
 			Version: "0.8.0",
 			Runtime: &nanookv1.RuntimeSpec{Composed: nanookv1.ComposedRuntimeSpec{}},
 		},

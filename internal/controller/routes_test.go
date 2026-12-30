@@ -32,7 +32,7 @@ type noGatewayAPI struct{ client.Client }
 
 func (noGatewayAPI) RESTMapper() meta.RESTMapper { return meta.NewDefaultRESTMapper(nil) }
 
-var _ = Describe("PolarsCluster Gateway API routes", func() {
+var _ = Describe("PolarsNanookCluster Gateway API routes", func() {
 	gateway := gatewayv1.ParentReference{
 		Name:        testGatewayName,
 		Namespace:   ptr.To(gatewayv1.Namespace("gateway-system")),
@@ -43,10 +43,10 @@ var _ = Describe("PolarsCluster Gateway API routes", func() {
 		APIVersion: "v1", Kind: "ConfigMap", Name: "other", UID: "other-uid", Controller: ptr.To(true),
 	}}
 
-	routedCluster := func(name string) *nanookv1.PolarsCluster {
-		return &nanookv1.PolarsCluster{
+	routedCluster := func(name string) *nanookv1.PolarsNanookCluster {
+		return &nanookv1.PolarsNanookCluster{
 			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: validationNamespace},
-			Spec: nanookv1.PolarsClusterSpec{
+			Spec: nanookv1.PolarsNanookClusterSpec{
 				AcceptEula: true,
 				License: nanookv1.LicenseSpec{
 					OnPremEnterprise: &nanookv1.LicenseOnPremEnterpriseSpec{SecretName: licenseSecretName, SecretProperty: "routes-license"},
@@ -86,8 +86,8 @@ var _ = Describe("PolarsCluster Gateway API routes", func() {
 
 	routesSynced := func() bool { return true }
 
-	reconcileCluster := func(ctx context.Context, cluster *nanookv1.PolarsCluster, gatewayAPIInstalled bool) reconcile.Result {
-		reconciler := &PolarsClusterReconciler{
+	reconcileCluster := func(ctx context.Context, cluster *nanookv1.PolarsNanookCluster, gatewayAPIInstalled bool) reconcile.Result {
+		reconciler := &PolarsNanookClusterReconciler{
 			Client:      k8sClient,
 			APIReader:   k8sClient,
 			Scheme:      k8sClient.Scheme(),
@@ -105,7 +105,7 @@ var _ = Describe("PolarsCluster Gateway API routes", func() {
 		return result
 	}
 
-	expectRoutesReady := func(cluster *nanookv1.PolarsCluster, status metav1.ConditionStatus, reason string) *metav1.Condition {
+	expectRoutesReady := func(cluster *nanookv1.PolarsNanookCluster, status metav1.ConditionStatus, reason string) *metav1.Condition {
 		cond := meta.FindStatusCondition(cluster.Status.Conditions, conditionRoutesReady)
 		Expect(cond).NotTo(BeNil())
 		Expect(cond.Status).To(Equal(status))
@@ -312,7 +312,7 @@ var _ = Describe("PolarsCluster Gateway API routes", func() {
 			},
 		})
 
-		reconciler := &PolarsClusterReconciler{Client: rejectRoutes, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(10), routesSynced: routesSynced}
+		reconciler := &PolarsNanookClusterReconciler{Client: rejectRoutes, APIReader: k8sClient, Scheme: k8sClient.Scheme(), Recorder: events.NewFakeRecorder(10), routesSynced: routesSynced}
 		result, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(cluster)})
 		Expect(err).NotTo(HaveOccurred())
 		Expect(result.RequeueAfter).To(Equal(retryInterval))

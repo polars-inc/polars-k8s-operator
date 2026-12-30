@@ -1,6 +1,6 @@
 processor:
   ignoreTypes:
-    - "PolarsClusterList$"
+    - "PolarsNanookClusterList$"
   ignoreFields:
     - "TypeMeta$"
 
